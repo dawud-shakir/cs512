@@ -1,0 +1,527 @@
+/* -----------------------------------------
+   Options panel & controls
+   ----------------------------------------- */
+
+#optionsPanel, #optionsPanel * {
+  box-sizing: border-box;
+}
+
+#optionsBtn {
+  touch-action: manipulation;
+}
+
+#optionsBtn.active {
+  background: var(--accent);
+  color: var(--ink-dark);
+  text-shadow: none;
+  border-color: var(--accent);
+}
+
+#optionsPanel {
+  display: none;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  font: 500 12px system-ui, sans-serif;
+  color: var(--text);
+  background: var(--panel-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.65),
+    0 0 18px rgba(var(--accent-deep-rgb), 0.26);
+  transition: background 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease;
+}
+
+#optionsPanel.open {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.opt-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--header-bg);
+}
+
+.opt-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--accent-rgb), 0.45) transparent;
+}
+
+.opt-body::-webkit-scrollbar { width: 6px; }
+.opt-body::-webkit-scrollbar-track { background: transparent; }
+.opt-body::-webkit-scrollbar-thumb { background: rgba(var(--accent-rgb), 0.38); border-radius: 3px; }
+
+.opt-title {
+  font: 700 12px/1 monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text);
+  text-shadow: 0 0 8px rgba(var(--accent-rgb), 0.55);
+}
+
+#optionsClose {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  font: 700 12px/1 system-ui, sans-serif;
+  color: var(--text-muted);
+  touch-action: manipulation;
+  background: var(--control-bg);
+  border: 1px solid var(--border);
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+#optionsClose:hover {
+  background: rgba(var(--accent-rgb), 0.22);
+  color: #ffffff;
+  border-color: rgba(var(--accent-rgb), 0.72);
+}
+
+/* Collapsible Options Cards */
+
+.opt-section {
+  flex-shrink: 0;
+  background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
+  border: 1px solid rgba(var(--accent-rgb), 0.36);
+  border-top-color: rgba(var(--accent-rgb), 0.5);
+  border-radius: 11px;
+  box-shadow:
+    0 5px 15px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  transition: background 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease;
+}
+
+.opt-heading {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 11px;
+  font: 700 10.5px/1 monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-soft);
+  text-shadow: 0 0 8px rgba(var(--accent-rgb), 0.35);
+  user-select: none;
+  transition: background 0.12s, color 0.12s;
+}
+
+.opt-heading::-webkit-details-marker { display: none; }
+
+.opt-heading:hover {
+  background: rgba(var(--accent-rgb), 0.08);
+  color: var(--text);
+}
+
+.opt-heading::after {
+  content: "▸";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--accent-soft);
+  transition: transform 0.16s ease;
+}
+
+.opt-section[open] > .opt-heading {
+  border-bottom: 1px solid rgba(var(--accent-rgb), 0.22);
+}
+
+.opt-section[open] > .opt-heading::after {
+  transform: rotate(90deg);
+}
+
+.opt-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 11px 11px;
+}
+
+/* Visual card field groups */
+
+.opt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.opt-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.opt-label, .opt-sublabel {
+  font: 600 11.5px system-ui, sans-serif;
+  color: var(--text-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.opt-sublabel {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+#optionsPanel kbd {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font: 700 9.5px/1.2 monospace;
+  color: var(--accent-text);
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid var(--border);
+}
+
+.key-hint {
+  opacity: 0.78;
+  font-weight: 600;
+}
+
+body.touch .key-hint,
+body.touch #optionsPanel kbd {
+  display: none;
+}
+
+/* Audio, Difficulty & Speed rows */
+
+#optionsPanel .setting {
+  display: grid;
+  grid-template-columns: 102px minmax(0, 1fr) 3.4em;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  font: 600 11.5px system-ui, sans-serif;
+  color: var(--text-soft);
+  text-shadow: none;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#optionsPanel #difficulty,
+#optionsPanel #speedSetting {
+  grid-template-columns: 62px minmax(0, 1fr) 3.4em;
+}
+
+#musicToggle, #sfxToggle {
+  padding: 5px 7px;
+  width: 100%;
+  font-size: 11px;
+  border-radius: 8px;
+  white-space: nowrap;
+  text-align: center;
+  box-shadow: none;
+  text-shadow: none;
+  background: rgba(var(--accent-rgb), 0.14);
+  border-color: var(--border-strong);
+  color: var(--text);
+  transition: opacity 0.12s, background 0.12s, border-color 0.12s;
+}
+
+#musicToggle[aria-pressed="false"],
+#sfxToggle[aria-pressed="false"] {
+  opacity: 0.58;
+  background: var(--control-bg);
+  border-color: rgba(var(--accent-rgb), 0.24);
+  color: var(--text-muted);
+}
+
+#optionsPanel .setting input,
+.dev-row input[type="range"],
+.escherRow input {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent);
+  touch-action: pan-x;
+}
+
+#optionsPanel .setting output,
+.dev-row output,
+.escherRow output {
+  text-align: right;
+  font: 600 11.5px monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+}
+
+/* Sliders, buttons, swatches, effect chips, telemetry */
+
+.dev-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 3.4em;
+  align-items: center;
+  gap: 8px;
+}
+
+.dev-btns {
+  display: flex;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.dev-btns button {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 5px;
+  font: 600 11px system-ui, sans-serif;
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--control-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.dev-btns.drop-btns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) 1.45fr;
+  gap: 5px;
+}
+
+.dev-btns button:hover {
+  border-color: rgba(var(--accent-rgb), 0.72);
+  background: var(--control-bg-hover);
+}
+
+.dev-btns button.active {
+  background: var(--accent);
+  color: var(--ink-dark);
+  border-color: var(--accent);
+  font-weight: 700;
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.45);
+}
+
+.swatch-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.swatch-dot.blue { background: #39c6ff; box-shadow: 0 0 5px #39c6ff; }
+.swatch-dot.pink { background: #ff4fb8; box-shadow: 0 0 5px #ff4fb8; }
+.swatch-dot.amber { background: #ff9f2e; box-shadow: 0 0 5px #ff9f2e; }
+
+.dev-swatches {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  width: 100%;
+}
+
+#devSkyModes {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.dev-swatches button {
+  position: relative;
+  height: 44px;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: manipulation;
+  opacity: 0.68;
+  background: center / cover;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transition: opacity 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+
+.dev-swatches button span {
+  width: 100%;
+  padding: 3px 4px;
+  font: 700 10.5px/1.2 system-ui, sans-serif;
+  color: #ffffff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+  text-align: center;
+}
+
+.dev-swatches button:hover { opacity: 0.92; }
+
+.dev-swatches button.active {
+  opacity: 1;
+  border-color: var(--accent-soft);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.55);
+}
+
+.dev-checks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.dev-checks label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: 8px;
+  background: var(--control-bg);
+  border: 1px solid rgba(var(--accent-rgb), 0.24);
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.dev-checks label:has(input:checked) {
+  background: rgba(var(--accent-rgb), 0.18);
+  border-color: rgba(var(--accent-rgb), 0.58);
+  color: var(--text);
+}
+
+.dev-checks input {
+  accent-color: var(--accent);
+  margin: 0;
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+#devStats {
+  font: 500 10.5px/1.45 monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+  white-space: pre;
+  padding: 7px 8px;
+  border-radius: 8px;
+  overflow-x: auto;
+  background: var(--surface-dark);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Conformal Mapping dropdown (inside Visual) */
+
+#escherControls {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  border-radius: 8px;
+  background: var(--surface-dark);
+  font: 11.5px system-ui, sans-serif;
+}
+
+#escherControls summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  font-weight: 700;
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+#escherControls summary::-webkit-details-marker { display: none; }
+
+#escherControls summary::after {
+  content: "▸";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--accent-soft);
+  transition: transform 0.15s ease;
+}
+
+#escherControls[open] summary::after { transform: rotate(90deg); }
+#escherControls summary > span:first-child { margin-right: auto; }
+
+.escherRow {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) 3.1em;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--text-soft);
+}
+
+.escherRow output { font-size: 11px; }
+
+#escherReset {
+  width: 100%;
+  margin-top: 10px;
+  padding: 5px 10px;
+  font: 600 11px system-ui, sans-serif;
+  background: var(--control-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+#escherReset:hover {
+  border-color: var(--accent-text);
+  background: var(--control-bg-hover);
+}
+
+/* Touch adaptations for Options */
+
+body.touch #optionsPanel .setting {
+  grid-template-columns: 82px minmax(0, 1fr) 3.4em;
+}
+
+body.touch #optionsPanel #difficulty,
+body.touch #optionsPanel #speedSetting {
+  grid-template-columns: 62px minmax(0, 1fr) 3.4em;
+}
+
+body.touch .dev-btns button,
+body.touch .dev-checks label {
+  min-height: 32px;
+  font-size: 12px;
+}
+
+body.touch .dev-btns.drop-btns {
+  grid-template-columns: repeat(3, 1fr) 1.35fr;
+}

@@ -1,4 +1,4 @@
-function createCube() {
+export function createCube() {
   const positions = new Float32Array([
     -1, -1,  1,   1, -1,  1,   1,  1,  1,  -1,  1,  1,   // front
      1, -1, -1,  -1, -1, -1,  -1,  1, -1,   1,  1, -1,   // back
@@ -10,6 +10,9 @@ function createCube() {
   const faceNormals = [[0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0]];
   const normals = new Float32Array(faceNormals.flatMap(n => [...n, ...n, ...n, ...n]));
 
+  const faceTangents = [[1, 0, 0], [-1, 0, 0], [1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1]];
+  const tangents = new Float32Array(faceTangents.flatMap(t => [...t, ...t, ...t, ...t]));
+
   const texCoords = new Float32Array(faceNormals.flatMap(() => [0, 0, 1, 0, 1, 1, 0, 1]));
 
   const indices = new Uint16Array([
@@ -20,10 +23,10 @@ function createCube() {
     16, 17, 18,  16, 18, 19,   // right
     20, 21, 22,  20, 22, 23    // left
   ]);
-  return { positions, normals, texCoords, indices };
+  return { positions, normals, tangents, texCoords, indices };
 }
 
-function createCylinder(segments, uRepeat = 3) {
+export function createCylinder(segments, uRepeat = 3) {
   const pos = [], nrm = [], tex = [], idx = [];
 
   // Side
@@ -62,7 +65,7 @@ function createCylinder(segments, uRepeat = 3) {
   return { positions: new Float32Array(pos), normals: new Float32Array(nrm), texCoords: new Float32Array(tex), indices: new Uint16Array(idx) };
 }
 
-function createTorus(segments, sides, tube) {
+export function createTorus(segments, sides, tube) {
   const pos = [], nrm = [], tex = [], idx = [];
 
   for (let i = 0; i <= segments; i++) {
@@ -84,7 +87,7 @@ function createTorus(segments, sides, tube) {
   return { positions: new Float32Array(pos), normals: new Float32Array(nrm), texCoords: new Float32Array(tex), indices: new Uint16Array(idx) };
 }
 
-function createSphere(segments) {
+export function createSphere(segments) {
   const pos = [], nrm = [], tex = [], idx = [];
 
   for (let i = 0; i <= segments; i++) {
@@ -107,7 +110,7 @@ function createSphere(segments) {
   return { positions: new Float32Array(pos), normals: new Float32Array(nrm), texCoords: new Float32Array(tex), indices: new Uint16Array(idx) };
 }
 
-function createFlipper(length, radius, segments) {
+export function createFlipper(length, radius, segments) {
   const pos = [], nrm = [], tex = [], idx = [];
   const rim = [];
   for (let i = 0; i <= segments; i++) rim.push([length, Math.PI / 2 - Math.PI * i / segments]);

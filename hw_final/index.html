@@ -8,597 +8,57 @@
   <meta name="theme-color" content="#020a1c">
   <title>Pinball</title>
 
-  <style>
-    html, body {
-      margin: 0;
-      height: 100%;
-      overflow: hidden;
-      background: #020a1c;
-    }
-
-    body {
-      font-family: system-ui, sans-serif;
-      color:#ffffff;
-      touch-action: none;
-      overscroll-behavior: none;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    canvas {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
-      display: block;
-    }
-
-    #hud {
-      position: fixed;
-      top: max(12px, env(safe-area-inset-top));
-      left: 16px;
-      right: 16px;
-      font: 600 clamp(15px, 2.4vw, 22px) monospace;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      white-space: pre-wrap;
-      text-shadow: 0 0 4px #39c6ff, 0 0 14px #0a6cff;
-      pointer-events: none;
-      z-index: 2;
-    }
-
-    /* -----------------------------------------
-       Shared button styling
-       ----------------------------------------- */
-
-    #cameraBtn, #settingsBtn, #helpBtn, #help button {
-      padding: 7px 16px;
-      font: 600 13px system-ui, sans-serif;
-      color: #9fe6ff;
-      cursor: pointer;
-      text-shadow: 0 0 6px #39c6ff;
-      background: rgba(2, 10, 26, 0.85);
-      border: 1px solid rgba(80, 200, 255, 0.6);
-      border-radius: 20px;
-      box-shadow:
-        0 0 10px rgba(40, 160, 255, 0.45),
-        inset 0 0 8px rgba(40, 160, 255, 0.25);
-    }
-
-    #settingsBtn {
-      display: none;
-    }
-
-    #settingsDrawer {
-      display: contents;
-    }
-
-    /* -----------------------------------------
-       Right-side vertical control dock
-       ----------------------------------------- */
-
-    #uiDock {
-      position: fixed;
-      z-index: 12;
-      top: max(12px, env(safe-area-inset-top));
-      right: max(12px, env(safe-area-inset-right));
-
-      width: min(340px, calc(100vw - 24px));
-
-      max-height: calc(
-        100dvh - 24px
-        - env(safe-area-inset-top)
-        - env(safe-area-inset-bottom)
-      );
-
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 8px;
-
-      box-sizing: border-box;
-      padding: 2px 4px 8px;
-
-      overflow-y: auto;
-      overflow-x: hidden;
-      pointer-events: none;
-      touch-action: pan-y;
-      scrollbar-width: thin;
-    }
-
-    #uiDock > * {
-      position: static;
-      flex-shrink: 0;
-      max-width: 100%;
-      box-sizing: border-box;
-      pointer-events: auto;
-    }
-
-    /* -----------------------------------------
-       Camera and Dev Tools button row
-       ----------------------------------------- */
-
-    #cameraRow {
-      display: flex;
-      justify-content: flex-end;
-      align-items: center;
-      gap: 8px;
-      width: 100%;
-      flex-wrap: wrap;
-    }
-
-    #cameraRow > button {
-      position: static !important;
-      inset: auto !important;
-      transform: none !important;
-      margin: 0;
-      white-space: nowrap;
-    }
-
-    /* -----------------------------------------
-       Difficulty and Mirror sliders
-       ----------------------------------------- */
-
-    .setting {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 14px;
-
-      font: 600 13px system-ui, sans-serif;
-      color: #9fe6ff;
-      text-shadow: 0 0 6px #39c6ff;
-
-      background: rgba(2, 10, 26, 0.85);
-      border: 1px solid rgba(80, 200, 255, 0.6);
-      border-radius: 20px;
-
-      box-shadow:
-        0 0 10px rgba(40, 160, 255, 0.45),
-        inset 0 0 8px rgba(40, 160, 255, 0.25);
-    }
-
-    .setting input {
-      width: 110px;
-      min-width: 0;
-      accent-color: #39c6ff;
-      touch-action: auto;
-    }
-
-    .setting output {
-      min-width: 1.8em;
-      text-align: right;
-      font-family: monospace;
-    }
-
-    /* -----------------------------------------
-       Conformal Mapping controls
-       ----------------------------------------- */
-
-    #escherControls {
-      width: 100%;
-      padding: 12px;
-      border: 1px solid rgba(80, 200, 255, 0.5);
-      border-radius: 12px;
-      background: rgba(2, 10, 26, 0.9);
-      box-shadow: 0 0 14px rgba(40, 160, 255, 0.3);
-      font: 12px system-ui, sans-serif;
-    }
-
-    #escherControls summary {
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 14px;
-      color: #9fe6ff;
-    }
-
-    .escherRow {
-      display: grid;
-      grid-template-columns: 72px minmax(0, 1fr) 38px;
-      align-items: center;
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    .escherRow input {
-      width: 100%;
-      min-width: 0;
-      accent-color: #39c6ff;
-      touch-action: auto;
-    }
-
-    .escherRow output {
-      color: #9fe6ff;
-      text-align: right;
-      font-family: monospace;
-    }
-
-    #escherReset {
-      margin-top: 14px;
-      padding: 6px 12px;
-      background: #0c1a30;
-      color: #dff6ff;
-      border: 1px solid #2f7fb8;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-
-    #escherEnabled {
-      accent-color: #39c6ff;
-    }
-
-    /* -----------------------------------------
-       Help dialog
-       ----------------------------------------- */
-
-    #help {
-      box-sizing: border-box;
-      width: min(440px, calc(100vw - 32px));
-      max-height: calc(100dvh - 32px);
-      overflow: auto;
-
-      padding: 20px 26px;
-      border-radius: 14px;
-      color: #dff6ff;
-      font: 15px system-ui, sans-serif;
-
-      background: rgba(2, 8, 22, 0.94);
-      border: 1px solid rgba(80, 200, 255, 0.6);
-
-      box-shadow:
-        0 0 24px rgba(20, 120, 255, 0.45),
-        inset 0 0 12px rgba(20, 120, 255, 0.12);
-    }
-
-    #help::backdrop {
-      background: rgba(0, 4, 12, 0.6);
-    }
-
-    #help h2 {
-      margin: 0 0 14px;
-      font: 600 18px monospace;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      text-shadow: 0 0 6px #39c6ff;
-    }
-
-    #help dl {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 8px 20px;
-      margin: 0 0 18px;
-    }
-
-    #help dt {
-      font: 600 15px monospace;
-      color: #9fe6ff;
-      white-space: nowrap;
-    }
-
-    #help dd {
-      margin: 0;
-      color: #a9d6f0;
-    }
-
-    #help form {
-      text-align: right;
-    }
-
-    body.touch #help .keys,
-    body:not(.touch) #help .touch {
-      display: none;
-    }
-
-    /* -----------------------------------------
-       Touch controls
-       ----------------------------------------- */
-
-    #touch {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 1;
-    }
-
-    body.touch #touch {
-      display: block;
-    }
-
-    .zone {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 50%;
-      touch-action: none;
-    }
-
-    #touchLeft {
-      left: 0;
-    }
-
-    #touchRight {
-      right: 0;
-    }
-
-    .pad, #touchLaunch, #touchTilt {
-      position: absolute;
-      bottom: calc(16px + env(safe-area-inset-bottom));
-
-      display: flex;
-      align-items: center;
-      justify-content: center;
-
-      font: 700 20px system-ui, sans-serif;
-      letter-spacing: 0.08em;
-      color: #dff6ff;
-      text-shadow: 0 0 6px #39c6ff;
-
-      background: rgba(4, 14, 32, 0.55);
-      border: 2px solid rgba(80, 200, 255, 0.55);
-
-      box-shadow:
-        0 0 12px rgba(40, 160, 255, 0.35),
-        inset 0 0 10px rgba(40, 160, 255, 0.2);
-
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-
-      transition: background 0.05s, transform 0.05s;
-    }
-
-    .pad {
-      width: min(calc(50vw - 72px), 280px);
-      height: clamp(96px, 14vh, 120px);
-      border-radius: 20px;
-      pointer-events: none;
-    }
-
-    #touchLeft .pad {
-      left: calc(12px + env(safe-area-inset-left));
-    }
-
-    #touchRight .pad {
-      right: calc(12px + env(safe-area-inset-right));
-    }
-
-    #touchLaunch, #touchTilt {
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 1;
-
-      box-sizing: border-box;
-      width: 104px;
-      height: 104px;
-      border-radius: 50%;
-      padding: 0;
-
-      touch-action: none;
-    }
-
-    #touchLaunch {
-      font-size: 16px;
-      cursor: pointer;
-    }
-
-    #touchTilt {
-      cursor: grab;
-    }
-
-    #touchTilt.down {
-      cursor: grabbing;
-      border-color: rgba(120, 220, 255, 0.9);
-      box-shadow:
-        0 0 18px rgba(57, 198, 255, 0.55),
-        inset 0 0 14px rgba(57, 198, 255, 0.3);
-    }
-
-    .tilt-arrow {
-      position: absolute;
-      font-size: 8px;
-      line-height: 1;
-      color: rgba(159, 230, 255, 0.45);
-      text-shadow: none;
-      pointer-events: none;
-    }
-
-    .tilt-arrow.up { top: 6px; left: 50%; transform: translateX(-50%); }
-    .tilt-arrow.down { bottom: 6px; left: 50%; transform: translateX(-50%); }
-    .tilt-arrow.left { left: 6px; top: 50%; transform: translateY(-50%); }
-    .tilt-arrow.right { right: 6px; top: 50%; transform: translateY(-50%); }
-
-    #touchTiltKnob {
-      box-sizing: border-box;
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-
-      display: flex;
-      align-items: center;
-      justify-content: center;
-
-      font: 700 11px system-ui, sans-serif;
-      letter-spacing: 0.08em;
-      color: #dff6ff;
-      text-shadow: 0 0 6px #39c6ff;
-
-      background: rgba(16, 48, 92, 0.85);
-      border: 2px solid rgba(120, 215, 255, 0.85);
-      box-shadow:
-        0 0 10px rgba(57, 198, 255, 0.45),
-        inset 0 0 8px rgba(57, 198, 255, 0.25);
-
-      pointer-events: none;
-      transition: transform 0.1s ease-out, background 0.05s, box-shadow 0.05s;
-    }
-
-    #touchTilt.down #touchTiltKnob {
-      background: rgba(57, 198, 255, 0.9);
-      border-color: #dff6ff;
-      color: #02060f;
-      text-shadow: none;
-      box-shadow: 0 0 16px #39c6ff, 0 0 28px #0a6cff;
-      transition: background 0.05s, box-shadow 0.05s;
-    }
-
-    #touch.playing #touchLaunch,
-    #touch:not(.playing) #touchTilt {
-      display: none;
-    }
-
-    .zone.down .pad,
-    #touchLaunch.down {
-      background: rgba(57, 198, 255, 0.85);
-      color: #02060f;
-      box-shadow: 0 0 18px #39c6ff, 0 0 36px #0a6cff;
-    }
-
-    .zone.down .pad {
-      transform: scale(0.96);
-    }
-
-    #touchLaunch.down {
-      transform: translateX(-50%) scale(0.94);
-    }
-
-    /* Move Conformal Mapping to bottom right on desktop; integrate into mobile drawer in touch mode */
-    #escherControls {
-        position: fixed;
-        top: auto;
-        left: auto;
-        bottom: max(16px, env(safe-area-inset-bottom));
-        right: 16px;
-
-        width: 280px;
-        max-width: calc(100vw - 32px);
-        max-height: 65dvh;
-
-        overflow-y: auto;
-        z-index: 12;
-    }
-
-    /* -----------------------------------------
-       Mobile / Touch UI layout
-       ----------------------------------------- */
-
-    body.touch #hud {
-      left: 12px;
-      right: 12px;
-      font-size: clamp(13px, 3.2vw, 18px);
-    }
-
-    @media (max-width: 600px) {
-      body.touch #hud {
-        right: 224px;
-      }
-    }
-
-    body.touch #helpBtn {
-      display: none;
-    }
-
-    body.touch #settingsBtn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    body.touch #cameraRow {
-      gap: 6px;
-      flex-wrap: nowrap;
-    }
-
-    body.touch #cameraRow > button {
-      padding: 6px 10px;
-      font-size: 12px;
-    }
-
-    body.touch #settingsBtn.active,
-    body.touch #devBtn.active {
-      background: #39c6ff;
-      color: #02060f;
-      text-shadow: none;
-      border-color: #39c6ff;
-    }
-
-    body.touch #settingsDrawer {
-      display: none;
-      flex-direction: column;
-      gap: 10px;
-      width: min(296px, calc(100vw - 24px));
-      max-height: calc(
-        100dvh - 184px
-        - env(safe-area-inset-top)
-        - env(safe-area-inset-bottom)
-      );
-      padding: 12px;
-      overflow-y: auto;
-      box-sizing: border-box;
-      background: rgba(2, 10, 26, 0.94);
-      border: 1px solid rgba(80, 200, 255, 0.55);
-      border-radius: 14px;
-      box-shadow:
-        0 0 18px rgba(20, 120, 255, 0.35),
-        inset 0 0 10px rgba(40, 160, 255, 0.16);
-    }
-
-    body.touch #uiDock.settings-open #settingsDrawer {
-      display: flex;
-    }
-
-    body.touch #settingsDrawer .setting {
-      display: grid;
-      grid-template-columns: 72px minmax(0, 1fr) 38px;
-      align-items: center;
-      gap: 8px;
-      padding: 2px 0;
-      background: none;
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
-      font-size: 13px;
-    }
-
-    body.touch #settingsDrawer .setting input {
-      width: 100%;
-    }
-
-    body.touch #settingsDrawer #escherControls {
-      position: static;
-      width: 100%;
-      max-width: 100%;
-      max-height: none;
-      padding: 10px 0 0;
-      border: 0;
-      border-top: 1px solid rgba(80, 200, 255, 0.25);
-      border-radius: 0;
-      background: none;
-      box-shadow: none;
-      overflow: visible;
-    }
-
-    body.touch #devPanel {
-      top: calc(max(12px, env(safe-area-inset-top)) + 44px);
-      right: max(12px, env(safe-area-inset-right));
-      width: min(280px, calc(100vw - 24px));
-      max-height: calc(
-        100dvh - 184px
-        - env(safe-area-inset-top)
-        - env(safe-area-inset-bottom)
-      );
-      overflow-y: auto;
-      z-index: 13;
-    }
-  </style>
+  <link rel="stylesheet" href="styles/main.css">
+  <link rel="stylesheet" href="styles/options.css">
 </head>
 
 <body>
 
   <canvas id="glcanvas"></canvas>
 
-  <div id="hud"></div>
+  <div id="secondaryView" hidden>
+    <span id="secondaryViewLabel"></span>
+  </div>
+
+  <div id="hud" aria-live="polite">
+    <div class="hud-top">
+      <div class="hud-score-block">
+        <div class="hud-score-row">
+          <span class="hud-score-label">Score</span>
+          <span id="hudScore" class="hud-score-value">0</span>
+        </div>
+        <div id="hudMbTrack" class="hud-mb-track" title="Progress toward next multiball">
+          <span class="hud-mb-bar"><i id="hudMbFill" class="hud-mb-fill"></i></span>
+          <span id="hudMbLabel" class="hud-mb-label">+1 ball</span>
+        </div>
+      </div>
+
+      <div class="hud-meta">
+        <div id="hudLives" class="hud-pill hud-lives" aria-label="Lives remaining: 3">
+          <span class="hud-pill-label">Lives</span>
+          <span class="hud-pips" aria-hidden="true">
+            <i class="hud-pip on"></i>
+            <i class="hud-pip on"></i>
+            <i class="hud-pip on"></i>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="hudCombo" class="hud-combo" data-tier="1" hidden>
+        <span class="hud-combo-text">
+          <span id="hudComboCount">COMBO 1</span>
+          <span class="hud-combo-sep">·</span>
+          <span id="hudComboMult" class="hud-combo-mult">1x</span>
+        </span>
+        <span class="hud-combo-bar"><i id="hudComboFill" class="hud-combo-fill"></i></span>
+      </div>
+      <div id="hudMultiball" class="hud-mb-banner" hidden>MULTIBALL!</div>
+    </div>
+  </div>
+
+  <div id="hudStatus" class="hud-status" aria-live="polite" hidden></div>
 
   <!-- =======================================
        RIGHT-SIDE CONTROL DOCK
@@ -607,129 +67,200 @@
   <div id="uiDock">
 
     <div id="cameraRow">
-      <button id="settingsBtn" type="button" aria-expanded="false">⚙ Tune</button>
+      <button id="cameraBtn" type="button">Corner Cam (C)</button>
+      <button id="helpBtn" type="button">Controls (H)</button>
+      <button id="optionsBtn" type="button" aria-expanded="false">⚙ Options (O)</button>
     </div>
 
-    <div id="settingsDrawer">
-      <!-- Difficulty -->
-      <label class="setting" id="difficulty">
-        Difficulty
-        <input
-          id="difficultySlider"
-          type="range"
-          min="0"
-          max="10"
-          value="5">
-        <output id="difficultyValue">5</output>
-      </label>
+    <div id="optionsPanel">
+      <div class="opt-header">
+        <span class="opt-title">Options</span>
+        <button id="optionsClose" type="button" title="Close (O / Esc)" aria-label="Close options">✕</button>
+      </div>
 
-      <!-- Help -->
-      <button id="helpBtn">Controls (H)</button>
+      <div class="opt-body">
+        <details class="opt-section" id="optVisualSection" aria-label="Visual" open>
+          <summary class="opt-heading">Visual</summary>
+          <div class="opt-section-body">
+            <div class="opt-field">
+              <div class="opt-field-head">
+                <span class="opt-label">Floor</span>
+                <kbd>F</kbd>
+              </div>
+              <div class="dev-swatches" id="devFloors">
+                <button type="button" title="Circuit (F)" style="background-image: url(textures/thumbs/circuit.png)">
+                  <span>Circuit</span>
+                </button>
+                <button class="active" type="button" title="Conformal (F)" style="background-image: url(textures/thumbs/conformal.png)">
+                  <span>Conformal</span>
+                </button>
+              </div>
+            </div>
 
-      <button id="cameraBtn">Table Cam (C)</button>
+            <div class="opt-field">
+              <div class="opt-field-head">
+                <span class="opt-label">Sky</span>
+              </div>
+              <div class="dev-swatches" id="devSkyModes">
+                <button data-sky="0" type="button" title="Grid sky" style="background-image: url(textures/thumbs/sky-grid.png)">
+                  <span>Grid</span>
+                </button>
+                <button data-sky="1" type="button" title="2D conformal sky" style="background-image: url(textures/thumbs/sky-2d.png)">
+                  <span>2D</span>
+                </button>
+                <button data-sky="2" type="button" class="active" title="3D conformal sky" style="background-image: url(textures/thumbs/sky-3d.png)">
+                  <span>3D</span>
+                </button>
+              </div>
+            </div>
 
-      <!-- ===================================
-           CONFORMAL MAPPING
-           =================================== -->
+            <div class="opt-field">
+              <div class="opt-field-head">
+                <span class="opt-label">Palette</span>
+                <kbd>K</kbd>
+              </div>
+              <div class="dev-btns" id="devPalettes" title="Cycle palette (K)">
+                <button data-palette="-1" type="button" class="active">Auto</button>
+                <button data-palette="0" type="button"><i class="swatch-dot blue"></i>Blue</button>
+                <button data-palette="1" type="button"><i class="swatch-dot pink"></i>Pink</button>
+                <button data-palette="2" type="button"><i class="swatch-dot amber"></i>Amber</button>
+              </div>
+            </div>
 
-      <details id="escherControls" open>
+            <div class="opt-field">
+              <div class="opt-field-head">
+                <span class="opt-label">Effects</span>
+              </div>
+              <div class="dev-checks">
+                <label><input id="devBloom" type="checkbox" checked><span>Bloom <kbd>B</kbd></span></label>
+                <label><input id="devTrail" type="checkbox" checked><span>Trail <kbd>T</kbd></span></label>
+                <label><input id="devShadows" type="checkbox" checked><span>Shadows <kbd>G</kbd></span></label>
+              </div>
+            </div>
 
-        <summary>Conformal Mapping</summary>
+            <label class="dev-row">
+              <span class="opt-label">Mirror</span>
+              <input id="devMirror" type="range" min="0" max="1" step="0.05" value="0.25">
+              <output id="devMirrorValue">0.25</output>
+            </label>
 
-        <label style="display:block; margin-top:12px;">
-          <input type="checkbox" id="escherEnabled" checked>
-          Enable mapping
-        </label>
+            <details id="escherControls">
+              <summary>
+                <span>Conformal Mapping</span>
+              </summary>
 
-        <div class="escherRow">
-          <label for="angle">Angle</label>
-          <input
-            id="angle"
-            type="range"
-            min="-3.14"
-            max="3.14"
-            step="0.01"
-            value="0.10">
-          <output>0.10</output>
-        </div>
+              <div class="escherRow">
+                <label for="angle">Angle</label>
+                <input id="angle" type="range" min="-3.14" max="3.14" step="0.01" value="0.10">
+                <output>0.10</output>
+              </div>
 
-        <div class="escherRow">
-          <label for="arms">Arms</label>
-          <input
-            id="arms"
-            type="range"
-            min="0.1"
-            max="10"
-            step="0.1"
-            value="4">
-          <output>4.00</output>
-        </div>
+              <div class="escherRow">
+                <label for="arms">Arms</label>
+                <input id="arms" type="range" min="0.1" max="10" step="0.1" value="4">
+                <output>4.00</output>
+              </div>
 
-        <div class="escherRow">
-          <label for="strength">Strength</label>
-          <input
-            id="strength"
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            value="0.75">
-          <output>0.75</output>
-        </div>
+              <div class="escherRow">
+                <label for="strength">Strength</label>
+                <input id="strength" type="range" min="0" max="1" step="0.01" value="0.55">
+                <output>0.55</output>
+              </div>
 
-        <div class="escherRow">
-          <label for="repeat">Repeat</label>
-          <input
-            id="repeat"
-            type="range"
-            min="1"
-            max="15"
-            step="0.1"
-            value="5">
-          <output>5.00</output>
-        </div>
+              <div class="escherRow">
+                <label for="repeat">Repeat</label>
+                <input id="repeat" type="range" min="1" max="15" step="0.1" value="5">
+                <output>5.00</output>
+              </div>
 
-        <div class="escherRow">
-          <label for="frameScale">Frame Scale</label>
-          <input
-            id="frameScale"
-            type="range"
-            min="0.1"
-            max="10"
-            step="0.01"
-            value="0.52">
-          <output>0.52</output>
-        </div>
+              <div class="escherRow">
+                <label for="frameScale">Frame Scale</label>
+                <input id="frameScale" type="range" min="0.1" max="10" step="0.01" value="0.52">
+                <output>0.52</output>
+              </div>
 
-        <div class="escherRow">
-          <label for="pivotX">Pivot X</label>
-          <input
-            id="pivotX"
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            value="0.5">
-          <output>0.50</output>
-        </div>
+              <div class="escherRow">
+                <label for="pivotX">Pivot X</label>
+                <input id="pivotX" type="range" min="0" max="1" step="0.01" value="0.5">
+                <output>0.50</output>
+              </div>
 
-        <div class="escherRow">
-          <label for="pivotY">Pivot Y</label>
-          <input
-            id="pivotY"
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            value="0.5">
-          <output>0.50</output>
-        </div>
+              <div class="escherRow">
+                <label for="pivotY">Pivot Y</label>
+                <input id="pivotY" type="range" min="0" max="1" step="0.01" value="0.5">
+                <output>0.50</output>
+              </div>
 
-        <button id="escherReset" type="button">
-          Reset
-        </button>
+              <button id="escherReset" type="button">Reset</button>
+            </details>
+          </div>
+        </details>
 
-      </details>
+        <details class="opt-section" id="optAudioSection" aria-label="Audio">
+          <summary class="opt-heading">Audio</summary>
+          <div class="opt-section-body">
+            <div class="setting" id="musicSetting">
+              <button id="musicToggle" type="button" aria-pressed="true" title="Toggle music (M)">Music On <span class="key-hint">(M)</span></button>
+              <input id="musicVolume" type="range" min="0" max="1" step="0.01" value="1"
+                     aria-label="Music volume">
+              <output id="musicVolumeValue" for="musicVolume">100%</output>
+            </div>
+            <div class="setting" id="sfxSetting">
+              <button id="sfxToggle" type="button" aria-pressed="true" title="Toggle SFX (X)">SFX On <span class="key-hint">(X)</span></button>
+              <input id="sfxVolume" type="range" min="0" max="1" step="0.01" value="0.8"
+                     aria-label="SFX volume">
+              <output id="sfxVolumeValue" for="sfxVolume">80%</output>
+            </div>
+          </div>
+        </details>
+
+        <details class="opt-section" id="optGameplaySection" aria-label="Gameplay">
+          <summary class="opt-heading">Gameplay</summary>
+          <div class="opt-section-body">
+            <label class="setting" id="difficulty">
+              <span>Difficulty</span>
+              <input id="difficultySlider" type="range" min="0" max="10" value="5">
+              <output id="difficultyValue">5</output>
+            </label>
+            <label class="setting" id="speedSetting">
+              <span>Speed</span>
+              <input id="devSpeed" type="range" min="0.25" max="2" step="0.25" value="1">
+              <output id="devSpeedValue">1.00x</output>
+            </label>
+            <div class="dev-btns">
+              <button id="devPause" type="button">Pause <span class="key-hint">(P)</span></button>
+            </div>
+          </div>
+        </details>
+
+        <details class="opt-section" id="optDebugSection" aria-label="Debug">
+          <summary class="opt-heading">Debug</summary>
+          <div class="opt-section-body">
+            <div class="opt-sublabel">Drop Ball</div>
+            <div class="dev-btns drop-btns">
+              <button data-drop="0" type="button" title="Drop on Level 1 (1)">L1 <span class="key-hint">(1)</span></button>
+              <button data-drop="1" type="button" title="Drop on Level 2 (2)">L2 <span class="key-hint">(2)</span></button>
+              <button data-drop="2" type="button" title="Drop on Level 3 (3)">L3 <span class="key-hint">(3)</span></button>
+              <button data-drop="plunger" type="button" title="Reset to plunger (0)">Plunger <span class="key-hint">(0)</span></button>
+            </div>
+            <div class="opt-sublabel">Multiball</div>
+            <div class="dev-btns">
+              <button id="devSpawnBall" type="button" title="Spawn an extra ball">+ Spawn Ball</button>
+            </div>
+            <div class="opt-sublabel">Inset Preview</div>
+            <div class="dev-btns" id="devInsetModes">
+              <button data-inset="-1" type="button" class="active">Auto</button>
+              <button data-inset="0" type="button">B1</button>
+              <button data-inset="1" type="button">B2</button>
+              <button data-inset="2" type="button">B3</button>
+            </div>
+            <div class="dev-btns">
+              <button id="devStep" type="button">+1 Frame <span class="key-hint">(.)</span></button>
+            </div>
+            <div id="devStats"></div>
+          </div>
+        </details>
+      </div>
     </div>
 
   </div>
@@ -740,57 +271,67 @@
 
   <dialog id="help">
 
-    <h2>Controls</h2>
+    <div class="help-header">
+      <h2>Controls</h2>
+      <form method="dialog">
+        <button class="help-close" aria-label="Close controls">✕</button>
+      </form>
+    </div>
 
-    <dl class="keys">
-      <dt>Z, &larr;, Left Shift</dt>
-      <dd>Left flipper</dd>
+    <div class="help-body">
+      <div class="help-grid keys">
+        <section class="help-card">
+          <h3>Play</h3>
+          <ul class="help-list">
+            <li><span>Left flipper</span><span class="key-group"><kbd>Z</kbd><kbd>&larr;</kbd><kbd>L Shift</kbd></span></li>
+            <li><span>Right flipper</span><span class="key-group"><kbd>/</kbd><kbd>&rarr;</kbd><kbd>R Shift</kbd></span></li>
+            <li><span>Charge &amp; launch</span><span class="key-group"><kbd>Space</kbd><kbd>&darr;</kbd></span></li>
+            <li><span>Tilt table</span><span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></li>
+          </ul>
+        </section>
 
-      <dt>/, &rarr;, Right Shift</dt>
-      <dd>Right flipper</dd>
+        <section class="help-card">
+          <h3>Camera</h3>
+          <ul class="help-list">
+            <li><span>Next camera</span><span class="key-group"><kbd>C</kbd></span></li>
+            <li><span>Orbit view</span><span class="key-group"><kbd class="mouse">Drag</kbd></span></li>
+            <li><span>Zoom in / out</span><span class="key-group"><kbd class="mouse">Scroll</kbd></span></li>
+            <li><span>Reset camera</span><span class="key-group"><kbd class="mouse">Double-click</kbd></span></li>
+          </ul>
+        </section>
 
-      <dt>Space, &darr;</dt>
-      <dd>Hold to charge, release to launch</dd>
+        <section class="help-card">
+          <h3>Options &amp; Audio</h3>
+          <ul class="help-list">
+            <li><span>Open / close Options</span><span class="key-group"><kbd>O</kbd></span></li>
+            <li><span>Toggle Music</span><span class="key-group"><kbd>M</kbd></span></li>
+            <li><span>Toggle SFX</span><span class="key-group"><kbd>X</kbd></span></li>
+            <li><span>Pause / resume</span><span class="key-group"><kbd>P</kbd></span></li>
+            <li><span>Step +1 frame</span><span class="key-group"><kbd>.</kbd></span></li>
+          </ul>
+        </section>
 
-      <dt>W A S D</dt>
-      <dd>Tilt the table</dd>
+        <section class="help-card">
+          <h3>Visual &amp; Debug</h3>
+          <ul class="help-list">
+            <li><span>Cycle floor</span><span class="key-group"><kbd>F</kbd></span></li>
+            <li><span>Cycle palette</span><span class="key-group"><kbd>K</kbd></span></li>
+            <li><span>Bloom / Trail / Shadows</span><span class="key-group"><kbd>B</kbd><kbd>T</kbd><kbd>G</kbd></span></li>
+            <li><span>Drop L1–L3 / Plunger <small>(Options open)</small></span><span class="key-group"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>0</kbd></span></li>
+          </ul>
+        </section>
+      </div>
 
-      <dt>C</dt>
-      <dd>Next camera</dd>
-
-      <dt>F</dt>
-      <dd>Next floor</dd>
-
-      <dt>Mouse drag</dt>
-      <dd>Orbit the camera</dd>
-
-      <dt>Double-click</dt>
-      <dd>Reset the camera</dd>
-
-      <dt>Mouse scroll</dt>
-      <dd>Zoom</dd>
-
-      <dt>H, Esc</dt>
-      <dd>Close this window</dd>
-    </dl>
-
-    <dl class="touch">
-      <dt>Left half</dt>
-      <dd>Left flipper</dd>
-
-      <dt>Right half</dt>
-      <dd>Right flipper</dd>
-
-      <dt>LAUNCH</dt>
-      <dd>Hold to charge, release to launch</dd>
-
-      <dt>TILT stick</dt>
-      <dd>Drag to tilt the table while playing</dd>
-    </dl>
-
-    <form method="dialog">
-      <button>Resume</button>
-    </form>
+      <section class="help-card touch">
+        <h3>Touch Controls</h3>
+        <ul class="help-list">
+          <li><span>Left flipper</span><span class="key-group"><kbd class="mouse">Left half</kbd></span></li>
+          <li><span>Right flipper</span><span class="key-group"><kbd class="mouse">Right half</kbd></span></li>
+          <li><span>Charge &amp; launch</span><span class="key-group"><kbd class="mouse">Hold LAUNCH</kbd></span></li>
+          <li><span>Tilt table</span><span class="key-group"><kbd class="mouse">Drag TILT stick</kbd></span></li>
+        </ul>
+      </section>
+    </div>
 
   </dialog>
 
@@ -820,152 +361,7 @@
 
   </div>
 
-  <!-- =======================================
-       ESCHER CONTROL STATE
-       ======================================= -->
-
-  <script>
-
-    const escherDefaults = {
-      angle: 0.10,
-      arms: 4.0,
-      strength: 0.75,
-      repeat: 5.0,
-      frameScale: 0.52,
-      pivotX: 0.5,
-      pivotY: 0.5
-    };
-
-    window.escherParams = {
-      ...escherDefaults,
-      enabled: true
-    };
-
-    const panel = document.getElementById("escherControls");
-
-    // Update shader parameters when sliders move.
-    panel.querySelectorAll('input[type="range"]')
-      .forEach(input => {
-
-        input.addEventListener("input", () => {
-
-          window.escherParams[input.id] =
-            Number(input.value);
-
-          input.nextElementSibling.textContent =
-            Number(input.value).toFixed(2);
-
-        });
-
-      });
-
-    // Enable or disable mapping.
-    document.getElementById("escherEnabled")
-      .addEventListener("change", e => {
-
-        window.escherParams.enabled =
-          e.target.checked;
-
-      });
-
-    // Reset all mapping controls.
-    document.getElementById("escherReset")
-      .addEventListener("click", () => {
-
-        Object.assign(
-          window.escherParams,
-          escherDefaults
-        );
-
-        window.escherParams.enabled = true;
-
-        document.getElementById("escherEnabled")
-          .checked = true;
-
-        panel.querySelectorAll('input[type="range"]')
-          .forEach(input => {
-
-            input.value = escherDefaults[input.id];
-
-            input.nextElementSibling.textContent =
-              Number(input.value).toFixed(2);
-
-          });
-
-      });
-
-  </script>
-
-  <!-- =======================================
-       GAME SCRIPTS
-       ======================================= -->
-
-  <script src="transforms.js"></script>
-  <script src="models.js"></script>
-  <script src="physics.js"></script>
-  <script src="render.js"></script>
-  <script src="devtools.js"></script>
-  <script src="main.js"></script>
-
-  <!-- =======================================
-       MOVE DEV TOOLS BESIDE CAMERA
-       ======================================= -->
-
-  <script>
-
-    function moveDevTools() {
-
-      const row =
-        document.getElementById("cameraRow");
-
-      //Find the existing Dev Tools button.
-      const devButton =
-        [...document.querySelectorAll("button")]
-          .find(button => {
-
-            if (button.id === "cameraBtn") {
-              return false;
-            }
-
-            const text =
-              button.textContent.trim();
-
-            return /\bdev(?:eloper)?(?:\s*tools?)?\b/i
-              .test(text);
-
-          });
-
-      if (!devButton) {
-        return false;
-      }
-
-      if (devButton.parentElement !== row) {
-        row.appendChild(devButton);
-      }
-
-      return true;
-    }
-
-    //Try immediately after all game scripts load.
-    if (!moveDevTools()) {
-
-      //Handle a Dev Tools button created later.
-      const observer = new MutationObserver(() => {
-
-        if (moveDevTools()) {
-          observer.disconnect();
-        }
-
-      });
-
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true
-      });
-
-    }
-
-  </script>
+  <script type="module" src="src/main.js"></script>
 
 </body>
 </html>

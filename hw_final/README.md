@@ -6,33 +6,19 @@ A 3D neon pinball table in WebGL 2, built for CS 412.
 
 ## Code layout
 
-| File | Contents |
-| --- | --- |
-| `physics.js` | Table geometry, collision, flippers, plunger, scoring. Owns all game state. |
-| `render.js` | Shaders, render passes, materials, camera. Read-only view of the physics state. |
-| `models.js` | Procedural meshes: cube, cylinder, sphere, flipper |
-| `transforms.js` | Column-major 4×4 matrix library |
-| `main.js` | Input, HUD, frame loop |
+The application is organized as native JavaScript modules with standalone GLSL shader files; no build step is required. See [docs/architecture.md](docs/architecture.md) for the module map, responsibilities, dependency rules, startup flow, and shader workflow.
 
-Physics is 2D circle/segment collision with substepping; flippers transfer their surface velocity on contact. The table is three stacked playfields joined by gated flipper pairs.
+To run locally, serve this directory over HTTP (ES modules and shader fetches do not work from `file://`), then open the local address in a WebGL 2-capable browser.
+
+Physics is 2D circle/segment collision with substepping; flippers transfer their surface velocity on contact. The table is three stacked playfields joined by gated flipper pairs, with combo multiplier scoring, multiball, table tilt, and desktop or mobile touch controls.
 
 ## Graphics
 
-Each frame renders in four passes:
+Each frame renders through these stages:
 
 1. **Shadow map**: depth from the key light through an orthographic projection, sampled with hardware depth compare.
-2. **Scene**: Blinn-Phong with two point lights into a multisampled RGBA16F target. Neon playfield textures act as emission maps, flippers are hierarchical transforms around their pivots, and the ball leaves a ribbon trail built from its recent positions.
-3. **Bloom**: bright-pass threshold, then separable Gaussian blur at four mip levels.
-4. **Composite**: scene plus bloom, Reinhard tone mapping, vignette.
+2. **Reflections**: a dynamic environment cubemap (paired with ray-plane floor reflections on the balls) and a planar mirror pass for the playfields.
+3. **Scene**: Blinn-Phong with two point lights into a multisampled RGBA16F target (with RGBA8 fallback). Neon playfield textures act as emission maps with attract-mode lighting and a beat-synced background grid, flippers are hierarchical transforms around their pivots, balls leave ribbon trails, and a picture-in-picture inset tracks balls on another playfield during multiball.
+4. **Bloom & composite**: bright-pass threshold, separable Gaussian blur at four mip levels, Reinhard tone mapping, and vignette, followed by a conformal (Escher) feedback pass used for the sky and conformal floor mode.
 
-The camera is either an off-center frustum fitted to the viewport or a chase cam behind the ball. The material palette blends toward a new scheme each time a ball drains.
-
-## Contribution Suggestions
-
-- **Image-space effects**: new post-processing passes such as motion blur, depth of field, or screen-space ambient occlusion.
-- **Materials and surface detail**: richer surface appearance, for example normal mapping, environment-mapped reflections, or physically based shading.
-- **Lighting and shadows**: improvements to light and shadow, such as soft shadows, dynamic lights tied to bumpers, or emissive surfaces that light the scene.
-- **Particles and procedural effects**: effects driven by game events, like sparks, glow bursts, animated textures, etc.
-- **Ray tracing**: a ray-traced view of the table, drawn from the same physics state.
-- **Gameplay additions**: new table elements, sound, scoring features, etc.
-- **Anything else**: these are only suggestions; any contribution that fits the course is welcome.
+The camera cycles through Table, Corner, and Ball Cam presets with mouse orbit and zoom. The material palette and UI theme blend toward a new scheme each time a ball drains, or can be set manually in Options.
