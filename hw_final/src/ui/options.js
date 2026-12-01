@@ -197,6 +197,10 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
         if (down) setFloor((state.floor + 1) % floorBtns.length);
         return true;
       }
+      if (code === "KeyY") {
+        if (down) setSky((state.sky + 1) % skyBtns.length);
+        return true;
+      }
       if (code === "KeyK") {
         if (down) cyclePalette();
         return true;
