@@ -5,6 +5,7 @@ import {
 import {
   createCube, createCylinder, createFlipper, createSphere, createTorus,
 } from "../geometry/meshes.js";
+import { createTextMesh } from "../geometry/text.js";
 import { game } from "../game/physics.js";
 import {
   ARROW_LIT, BALL_RADIUS, GATE_HALF, LAUNCH_FLASH, LANE_X, fieldIndexForY, table,
@@ -163,6 +164,23 @@ const blockBob = {
   speed: 1.05,
   amp: 0.48,
 };
+
+const LEFT_SIGN_BLOCK = BLOCK_PROPS[1];   // second-from-bottom on left: [-11, 9, -4, 17, 5]
+const RIGHT_SIGN_BLOCK = BLOCK_PROPS[6];  // second-from-bottom on right: [25, 10, 33, 20, 7]
+const SIGN_FLOAT_HEIGHT = 0.72;
+const SIGN_SINK_DEPTH = 0.06;
+const SIGN_RISE_TIME = 0.6875;
+const SIGN_SINK_TIME = 0.525;
+const ATTRACT_CAM_TRANSITION = 0.45;
+const SIGN_FIT_CORNERS = [LEFT_SIGN_BLOCK, RIGHT_SIGN_BLOCK].flatMap(b => {
+  const z = GROUND.z + b.h + SIGN_FLOAT_HEIGHT;
+  return [
+    [b.bx0, b.by0, z],
+    [b.bx1, b.by0, z],
+    [b.bx0, b.by1, z],
+    [b.bx1, b.by1, z],
+  ];
+});
 
 const CAMERA = {
   wide: { eye: [0, -37, 29], target: [0, -4, 0] },
@@ -410,6 +428,15 @@ const cylinderMesh = createMesh(createCylinder(32));
 const postMesh = createMesh(createCylinder(12));
 const sphereMesh = createMesh(createSphere(32));
 const torusMesh = createMesh(createTorus(20, 8, 0.12));
+const gameOverSignMesh = createMesh(createTextMesh(["GAME", "OVER"], {
+  charWidth: 1.06, charHeight: 1.95, letterGap: 0.22, lineGap: 0.80, strokeX: 0.24, strokeY: 0.30,
+}));
+const launchDesktopSignMesh = createMesh(createTextMesh(["HOLD", "SPACE", "TO", "LAUNCH"], {
+  charWidth: 0.84, charHeight: 1.48, letterGap: 0.18, lineGap: 0.50, strokeX: 0.20, strokeY: 0.24,
+}));
+const launchMobileSignMesh = createMesh(createTextMesh(["TAP", "LAUNCH"], {
+  charWidth: 0.88, charHeight: 2.0, letterGap: 0.18, lineGap: 0.85, strokeX: 0.22, strokeY: 0.29,
+}));
 const flipperMeshes = new Map();
 function getFlipperMesh(f) {
   const key = `${f.length}:${f.radius}`;
@@ -456,6 +483,8 @@ const attract = {
   bumpers: new Float32Array(table.bumpers.length),
   flippers: new Float32Array(table.flippers.length),
   arrows: new Float32Array(table.arrows.length),
+  coilsActive: false,
+  coilTime: 0,
   coils: new Float32Array(COIL_RINGS),
   spots: new Float32Array(MAX_FLOOR_SPOTS * 4),
   spotCount: 0,
@@ -535,9 +564,13 @@ function resetAttractState() {
   attract.bumpers.fill(0);
   attract.flippers.fill(0);
   attract.arrows.fill(0);
-  attract.coils.fill(0);
   attract.spots.fill(0);
   attract.spotCount = 0;
+}
+
+function resetAttractCoils() {
+  attract.coilTime = 0;
+  attract.coils.fill(0);
 }
 
 function addAttractSpot(x, y, intensity, radius) {
@@ -626,6 +659,21 @@ function updateAttract(dt) {
       addAttractSpot(BOTTOM_DOTS[d][0], BOTTOM_DOTS[d][1], Math.pow(w, 1.8) * 1.15, 0.6);
     }
   }
+}
+
+function updateAttractCoils(dt) {
+  if (!showPlungerAttract()) {
+    if (attract.coilsActive) {
+      attract.coilsActive = false;
+      resetAttractCoils();
+    }
+    return;
+  }
+  if (!attract.coilsActive) {
+    attract.coilsActive = true;
+    resetAttractCoils();
+  }
+  attract.coilTime += dt;
 
   // Plunger coil wave
   const span = COIL_RINGS - 1;
@@ -635,7 +683,7 @@ function updateAttract(dt) {
     if (attract.coils[i] < 0.01) attract.coils[i] = 0;
   }
   const steps = Math.max(1, Math.ceil(dt * ATTRACT_COIL_SPEED * 2));
-  const startTime = attract.time - dt;
+  const startTime = attract.coilTime - dt;
   for (let s = 1; s <= steps; s++) {
     const t = startTime + (dt * s) / steps;
     const phase = (t * ATTRACT_COIL_SPEED) % (span * 2);
@@ -726,6 +774,8 @@ const MATERIALS = {
   bumperRing: { color: [0, 0, 0], ks: 0, shininess: 1, emissive: palette.bumper },
   bumperCap: { color: [0.05, 0.06, 0.09], ks: 0.6, shininess: 60, top: palette.bumper },
   flipper: { color: [0.1, 0.1, 0.1], ks: 0.4, shininess: 40, emissive: palette.flipper },
+  signLaunch: { color: [0.1, 0.1, 0.1], ks: 0.4, shininess: 40, emissive: palette.flipper },
+  signGameOver: { color: [0.1, 0.1, 0.1], ks: 0.4, shininess: 40, emissive: palette.bumper },
   coil: { color: [0.05, 0.05, 0.06], ks: 0.6, shininess: 60, emissive: palette.flipper },
   rubber: { color: [0.03, 0.03, 0.04], ks: 0.2, shininess: 24 },
   ball: { color: [0.2, 0.22, 0.26], ks: 1.2, shininess: 160, reflect: 0.8 },
@@ -750,6 +800,10 @@ gl.enable(gl.DEPTH_TEST);
 const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const add = (a, b) => a.map((v, i) => v + b[i]);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const smoothstep = t => {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+};
 const rect = f => [f.x0, f.y0, f.x1, f.y1];
 const center = ([x0, y0, x1, y1]) => [(x0 + x1) / 2, (y0 + y1) / 2, 0];
 
@@ -768,7 +822,7 @@ function focusBall() {
   return pool.reduce((lowest, ball) => (ball.p[1] < lowest.p[1] ? ball : lowest), pool[0]);
 }
 
-function fitProjection(view, W, H, insets, corners, zoom, aspectRatio, focusPoint = null) {
+function fitProjection(view, W, H, insets, corners, zoom, aspectRatio, focusPoint = null, extraCorners = null, extraBlend = 0) {
   let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
   for (const c of corners) {
     const [x, y, z] = transformPoint(view, c);
@@ -778,9 +832,34 @@ function fitProjection(view, W, H, insets, corners, zoom, aspectRatio, focusPoin
   }
   const projectionWidth = aspectRatio === undefined ? W : H * aspectRatio;
   const margin = 1.04, usable = Math.max(H * 0.25, H - insets.top - insets.bottom);
-  const fit = Math.max((xmax - xmin) * margin / projectionWidth, (ymax - ymin) * margin / usable);
+  let fit = Math.max((xmax - xmin) * margin / projectionWidth, (ymax - ymin) * margin / usable);
+  let cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
+
+  if (extraCorners && extraBlend > 0) {
+    let exmin = Infinity, exmax = -Infinity, eymin = Infinity, eymax = -Infinity;
+    for (const c of extraCorners) {
+      const [x, y, z] = transformPoint(view, c);
+      const depth = Math.max(0.1, -z);
+      exmin = Math.min(exmin, x / depth); exmax = Math.max(exmax, x / depth);
+      eymin = Math.min(eymin, y / depth); eymax = Math.max(eymax, y / depth);
+    }
+    const padX = (exmax - exmin) * 0.035;
+    const padY = (eymax - eymin) * 0.035;
+    const halfW0 = fit * projectionWidth / 2;
+    const halfH0 = fit * usable / 2;
+    const targetLeft = Math.min(cx - halfW0, exmin - padX);
+    const targetRight = Math.max(cx + halfW0, exmax + padX);
+    const targetBottom = Math.min(cy - halfH0, eymin - padY);
+    const targetTop = Math.max(cy + halfH0, eymax + padY);
+    const fit1 = Math.max((targetRight - targetLeft) / projectionWidth, (targetTop - targetBottom) / usable);
+    const cx1 = (targetLeft + targetRight) / 2;
+    const cy1 = (targetBottom + targetTop) / 2;
+    fit += (fit1 - fit) * extraBlend;
+    cx += (cx1 - cx) * extraBlend;
+    cy += (cy1 - cy) * extraBlend;
+  }
+
   const s = fit / zoom, slack = Math.max(0, fit - s);
-  const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
   let fx = cx, fy = cy;
   if (focusPoint && slack > 0) {
     const [bx, by, bz] = transformPoint(multiply(view, board), [focusPoint[0], focusPoint[1], BALL_RADIUS]);
@@ -893,6 +972,7 @@ const _lightParent = new Float32Array(16);
 const _mv = new Float32Array(16);
 const _sm = new Float32Array(16);
 const _blockMat = new Float32Array(16);
+const _signMat = identity();
 const _flipperFrame = new Float32Array(16);
 const _flipperPart = new Float32Array(16);
 const _ballMat = new Float32Array(16);
@@ -1070,7 +1150,7 @@ function drawFlipper(f, i) {
 function drawPlunger() {
   const flash = 3 * game.launch / LAUNCH_FLASH;
   for (let i = 0; i < COIL_RINGS; i++) {
-    const boost = game.attract && !game.charging
+    const boost = showPlungerAttract()
       ? attractCoilBoost(i)
       : 0.04 + 0.5 * clamp(game.charge * COIL_RINGS - i, 0, 1) + flash;
     draw(torusMesh, STATIC_COILS[i], MATERIALS.coil, boost);
@@ -1111,6 +1191,73 @@ function blockBobOffset(b) {
   return wave * blockBob.amp;
 }
 
+const signs = {
+  leftProgress: 0,
+  rightProgress: 0,
+};
+let attractCamProgress = null;
+let isTouchMode = IS_MOBILE;
+
+function stepSignProgress(current, target, dt) {
+  const duration = target > current ? SIGN_RISE_TIME : SIGN_SINK_TIME;
+  const step = dt / duration;
+  if (current < target) return Math.min(target, current + step);
+  if (current > target) return Math.max(target, current - step);
+  return current;
+}
+
+function showLaunchSign() {
+  return game.attract || game.state === "ready";
+}
+
+function showPlungerAttract() {
+  return showLaunchSign() && !game.charging;
+}
+
+function updateSigns(dt) {
+  const launchVisible = showLaunchSign();
+  signs.leftProgress = stepSignProgress(signs.leftProgress, game.state === "over" ? 1 : 0, dt);
+  signs.rightProgress = stepSignProgress(signs.rightProgress, launchVisible ? 1 : 0, dt);
+
+  const targetCam = launchVisible ? 1 : 0;
+  if (attractCamProgress === null) attractCamProgress = targetCam;
+  else {
+    const camStep = dt / ATTRACT_CAM_TRANSITION;
+    if (attractCamProgress < targetCam) attractCamProgress = Math.min(targetCam, attractCamProgress + camStep);
+    else if (attractCamProgress > targetCam) attractCamProgress = Math.max(targetCam, attractCamProgress - camStep);
+  }
+}
+
+function signElevation(progress) {
+  return -SIGN_SINK_DEPTH + (SIGN_FLOAT_HEIGHT + SIGN_SINK_DEPTH) * smoothstep(progress);
+}
+
+function drawSign(mesh, block, progress, material, boost) {
+  const elev = signElevation(progress);
+  if (elev <= 0.005) return;
+  const topZ = GROUND.z + block.h + blockBobOffset(block);
+  const emergeFade = smoothstep(clamp(elev / (SIGN_FLOAT_HEIGHT * 0.25), 0, 1));
+  _signMat[12] = (block.bx0 + block.bx1) * 0.5;
+  _signMat[13] = (block.by0 + block.by1) * 0.5;
+  _signMat[14] = topZ + elev;
+  draw(mesh, _signMat, material, boost * emergeFade);
+}
+
+function drawSigns() {
+  setParent(IDENTITY_MAT);
+  const breath = 0.5 - 0.5 * Math.cos(gridBeat.time * (EDM_BPM / 60) * Math.PI);
+  const pulse = 0.84 + 0.34 * breath;
+  const chargeBoost = showLaunchSign() ? 0.45 * game.charge : 0;
+  drawSign(gameOverSignMesh, LEFT_SIGN_BLOCK, signs.leftProgress, MATERIALS.signGameOver, pulse);
+  drawSign(
+    isTouchMode ? launchMobileSignMesh : launchDesktopSignMesh,
+    RIGHT_SIGN_BLOCK,
+    signs.rightProgress,
+    MATERIALS.signLaunch,
+    pulse + chargeBoost,
+  );
+}
+
 function drawWorld() {
   const { z } = GROUND;
   setParent(IDENTITY_MAT);
@@ -1119,6 +1266,7 @@ function drawWorld() {
     const b = BLOCK_PROPS[i];
     draw(cubeMesh, boxInto(_blockMat, b.bx0, b.by0, z - 2.0, b.bx1, b.by1, z + b.h + blockBobOffset(b)), MATERIALS.block);
   }
+  drawSigns();
 }
 
 let skyTime = 0;
@@ -1419,7 +1567,7 @@ function drawSky(texture) {
 }
 
 let conformalSky = null;
-let activeSkyStyle = SKY_3D;
+let activeSkyStyle = SKY_2D;
 let shadowCleared = false;
 let envFrameCount = 0;
 let lastEnvField = -1;
@@ -1440,10 +1588,11 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   const paletteOverride = dev.palette ?? -1;
   const strength = dev.mirror ?? 0.25;
   const floorStyle = dev.floor ?? CIRCUIT_FLOOR;
-  const skyStyle = dev.sky ?? SKY_3D;
+  const skyStyle = dev.sky ?? SKY_2D;
   const conformalActive = Boolean(dev.escherParams?.enabled) && conformalSky !== null;
   activeSkyStyle = skyStyle !== SKY_GRID && conformalActive ? skyStyle : SKY_GRID;
   const simDt = dev.simDt ?? dt;
+  isTouchMode = dev.touch ?? IS_MOBILE;
 
   resize();
   const insetMode = dev.inset ?? -1;
@@ -1454,7 +1603,9 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   if (secondaryField === null || !insetViewport) secondaryCameraRect = null;
   updatePalette(dt, paletteOverride);
   updateAttract(dt);
+  updateAttractCoils(dt);
   updateGridEffect(dt);
+  updateSigns(dt);
   updateTrail(simDt);
   const field = rect(table.fields[game.field]);
   cameraRect = cameraRect ? lerp(cameraRect, field, smoothFactor(0.08, dt)) : field;
@@ -1500,9 +1651,11 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
     const tall = Math.min(1, Math.max(0, (1.1 - canvas.width / canvas.height) / 0.6));
     const target = add(c, lerp(CAMERA.wide.target, CAMERA.tall.target, tall));
     camera = orbit(add(c, lerp(CAMERA.wide.eye, CAMERA.tall.eye, tall)), target, target);
+    const attractCamBlend = smoothstep(attractCamProgress);
     projection = fitProjection(
       camera, canvas.clientWidth, canvas.clientHeight, insets,
       fitCorners(cameraRect), zoom, undefined, cameraFocus,
+      SIGN_FIT_CORNERS, attractCamBlend,
     );
   }
 

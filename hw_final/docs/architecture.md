@@ -19,6 +19,7 @@ src/
     physics.js                 # Game state, combo scoring, per-ball contacts, multiball and physics simulation
   geometry/
     meshes.js                  # Procedural cube, cylinder, torus, sphere, and flipper meshes
+    text.js                    # Procedural 2D geometric text meshes for floating table signage
   input/
     keyboard.js                # Keyboard mappings and focus/visibility input release
     touch.js                   # Pointer-based flippers, launch, and tilt-stick controls
@@ -46,7 +47,7 @@ src/
   ui/
     escher-controls.js         # Conformal mapping controls and parameter state
     help.js                    # Controls dialog behavior
-    hud.js                     # HUD score, combo/multiplier, and status updates
+    hud.js                     # HUD score, lives, combo/multiplier, and multiball updates
     options.js                 # Unified Options panel (Audio, Visual, Gameplay, Debug), hotkeys, and stats
     secondary-view.js          # Multiball secondary-field inset overlay and bounds
     settings.js                # Camera presets, audio/difficulty bindings, orbit/zoom, touch layout and insets

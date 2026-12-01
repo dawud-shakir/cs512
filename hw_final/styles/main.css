@@ -78,13 +78,13 @@
       height: 100%;
       overflow: hidden;
       background: var(--bg);
+      touch-action: none;
+      overscroll-behavior: none;
     }
 
     body {
       font-family: system-ui, sans-serif;
       color:#ffffff;
-      touch-action: none;
-      overscroll-behavior: none;
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
@@ -98,6 +98,7 @@
       height: 100vh;
       height: 100dvh;
       display: block;
+      touch-action: none;
     }
 
     #hud {
@@ -359,33 +360,8 @@
       animation: hudMbPulse 700ms ease-in-out infinite alternate;
     }
 
-    .hud-status {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 4;
-      pointer-events: none;
-      white-space: nowrap;
-      text-align: center;
-      font-family: monospace;
-      font-size: clamp(14px, 4.4vw, 56px);
-      font-weight: 700;
-      line-height: 1.1;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: var(--accent-text);
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 18px rgba(var(--accent-rgb), 0.75);
-    }
-
-    .hud-status.is-over {
-      color: #ff9ec7;
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 18px rgba(255, 79, 160, 0.8);
-    }
-
     .hud-combo[hidden],
-    .hud-mb-banner[hidden],
-    .hud-status[hidden] {
+    .hud-mb-banner[hidden] {
       display: none;
     }
 
@@ -459,6 +435,7 @@
       font: 600 12px system-ui, sans-serif;
       color: var(--accent-text);
       cursor: pointer;
+      touch-action: manipulation;
       text-shadow: 0 0 6px var(--accent);
       background: var(--pill-bg);
       border: 1px solid rgba(var(--accent-rgb), 0.58);
@@ -741,6 +718,7 @@
       position: fixed;
       inset: 0;
       z-index: 1;
+      touch-action: none;
     }
 
     body.touch #touch {
@@ -752,6 +730,7 @@
       top: 0;
       bottom: 0;
       width: 50%;
+      cursor: pointer;
       touch-action: none;
     }
 

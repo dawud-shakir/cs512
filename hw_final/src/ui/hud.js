@@ -25,7 +25,6 @@ export function createHud(game, syncTouchControls) {
   const comboMultEl = document.getElementById("hudComboMult");
   const comboFillEl = document.getElementById("hudComboFill");
   const multiballEl = document.getElementById("hudMultiball");
-  const statusEl = document.getElementById("hudStatus");
 
   const prev = {
     score: null,
@@ -37,15 +36,12 @@ export function createHud(game, syncTouchControls) {
     mbMax: null,
     mbPct: null,
     mbNotice: null,
-    status: null,
-    statusOver: null,
     scorePop: false,
     comboPop: false,
   };
 
   return function updateHud() {
     syncTouchControls();
-    const touch = document.body.classList.contains("touch");
 
     if (game.score !== prev.score) {
       const gained = prev.score !== null && game.score > prev.score;
@@ -105,20 +101,6 @@ export function createHud(game, syncTouchControls) {
     if (showMultiball !== prev.mbNotice) {
       prev.mbNotice = showMultiball;
       multiballEl.hidden = !showMultiball;
-    }
-
-    const status = game.state === "over"
-      ? (touch ? "GAME OVER · TAP LAUNCH" : "GAME OVER · PRESS SPACE")
-      : game.state === "ready"
-        ? (touch ? "HOLD LAUNCH" : "HOLD SPACE TO LAUNCH")
-        : "";
-    const isOver = game.state === "over";
-    if (status !== prev.status || isOver !== prev.statusOver) {
-      prev.status = status;
-      prev.statusOver = isOver;
-      statusEl.hidden = !status;
-      statusEl.classList.toggle("is-over", isOver);
-      if (status) statusEl.textContent = status;
     }
   };
 }

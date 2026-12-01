@@ -1,39 +1,39 @@
-function safeSetCapture(element, pointerId) {
-  try {
-    element.setPointerCapture(pointerId);
-  } catch {}
-}
-
-function safeReleaseCapture(element, pointerId) {
-  try {
-    if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
-  } catch {}
+function findTouch(touchList, id) {
+  for (let i = 0; i < touchList.length; i++) {
+    if (touchList[i].identifier === id) return touchList[i];
+  }
+  return null;
 }
 
 function holdControl(element, onChange) {
   const fingers = new Set();
-  element.addEventListener("pointerdown", event => {
-    if (event.pointerType !== "touch") return;
+  element.addEventListener("touchstart", event => {
     event.preventDefault();
-    safeSetCapture(element, event.pointerId);
-    if (fingers.size === 0) {
-      onChange(true);
-      element.classList.add("down");
+    for (let i = 0; i < event.changedTouches.length; i++) {
+      if (fingers.size === 0) {
+        onChange(true);
+        element.classList.add("down");
+      }
+      fingers.add(event.changedTouches[i].identifier);
     }
-    fingers.add(event.pointerId);
-  });
+  }, { passive: false });
+
+  element.addEventListener("touchmove", event => {
+    event.preventDefault();
+  }, { passive: false });
 
   const release = event => {
-    if (!fingers.delete(event.pointerId) || fingers.size > 0) return;
-    onChange(false);
-    element.classList.remove("down");
+    event.preventDefault();
+    for (let i = 0; i < event.changedTouches.length; i++) {
+      if (!fingers.delete(event.changedTouches[i].identifier) || fingers.size > 0) continue;
+      onChange(false);
+      element.classList.remove("down");
+    }
   };
-  element.addEventListener("pointerup", release);
-  element.addEventListener("pointercancel", release);
-  element.addEventListener("lostpointercapture", release);
+  element.addEventListener("touchend", release, { passive: false });
+  element.addEventListener("touchcancel", release, { passive: false });
 
   return () => {
-    for (const id of fingers) safeReleaseCapture(element, id);
     fingers.clear();
     element.classList.remove("down");
   };
@@ -64,36 +64,35 @@ function tiltStickControl(element, knob, onChange) {
   }
 
   function reset() {
-    if (activeId !== null) {
-      safeReleaseCapture(element, activeId);
-      activeId = null;
-    }
+    activeId = null;
     element.classList.remove("down");
     knob.style.transform = "";
     onChange(0, 0);
   }
 
-  element.addEventListener("pointerdown", event => {
-    if (event.pointerType !== "touch") return;
+  element.addEventListener("touchstart", event => {
     event.preventDefault();
     if (activeId !== null) return;
-    activeId = event.pointerId;
-    safeSetCapture(element, event.pointerId);
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+    activeId = touch.identifier;
     element.classList.add("down");
-    apply(event.clientX, event.clientY);
-  });
-  element.addEventListener("pointermove", event => {
-    if (event.pointerId !== activeId) return;
+    apply(touch.clientX, touch.clientY);
+  }, { passive: false });
+  element.addEventListener("touchmove", event => {
     event.preventDefault();
-    apply(event.clientX, event.clientY);
-  });
+    if (activeId === null) return;
+    const touch = findTouch(event.changedTouches, activeId);
+    if (touch) apply(touch.clientX, touch.clientY);
+  }, { passive: false });
 
   const release = event => {
-    if (event.pointerId === activeId) reset();
+    event.preventDefault();
+    if (activeId === null) return;
+    if (findTouch(event.changedTouches, activeId)) reset();
   };
-  element.addEventListener("pointerup", release);
-  element.addEventListener("pointercancel", release);
-  element.addEventListener("lostpointercapture", release);
+  element.addEventListener("touchend", release, { passive: false });
+  element.addEventListener("touchcancel", release, { passive: false });
   return reset;
 }
 
@@ -129,10 +128,20 @@ export function installTouchControls({ game, setFlipper, setPlunger, setTiltStic
     resetTilt();
   }
 
+  const preventTouch = event => event.preventDefault();
+  touchRoot.addEventListener("touchstart", preventTouch, { passive: false });
+  touchRoot.addEventListener("touchmove", preventTouch, { passive: false });
+  touchRoot.addEventListener("touchend", preventTouch, { passive: false });
+  for (const name of ["gesturestart", "gesturechange", "gestureend"]) {
+    document.addEventListener(name, preventTouch, { passive: false });
+  }
+  document.addEventListener("dblclick", preventTouch);
+
+  window.addEventListener("touchstart", () => setTouchMode(true), { capture: true, passive: true });
   window.addEventListener("pointerdown", event => {
     if (event.pointerType === "touch") setTouchMode(true);
     else if (event.pointerType === "mouse") setTouchMode(false);
   }, true);
-  window.addEventListener("contextmenu", event => event.preventDefault());
+  window.addEventListener("contextmenu", preventTouch);
   return { reset, sync, resetTilt };
 }

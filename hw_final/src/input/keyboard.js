@@ -32,7 +32,7 @@ export function installKeyboard({
       if (down || !held) setPlunger(held);
     } else if (event.code === "KeyC") {
       if (down) toggleCamera();
-    } else if (!options.handleKey(event.code, down)) return;
+    } else if (!options.handleKey(event.code, down, event.shiftKey, event.key)) return;
     event.preventDefault();
   }
 

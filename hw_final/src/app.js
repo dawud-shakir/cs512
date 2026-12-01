@@ -102,6 +102,7 @@ export function startApp() {
       ...options.renderOptions(simDt),
       escherParams: escher.params,
       secondaryView,
+      touch: document.body.classList.contains("touch"),
     });
     syncTheme();
     updateHud();
