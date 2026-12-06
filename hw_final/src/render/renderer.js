@@ -484,19 +484,36 @@ const WALL_POSTS = (() => {
   return [...seen.values()];
 })();
 
-const ATTRACT_ELEMENTS = [
-  { kind: "bumper", index: 0, weight: 1.2, spot: [6, 24, 2.15] },
-  { kind: "bumper", index: 1, weight: 1.2, spot: [12.4, 24, 2.15] },
-  { kind: "bumper", index: 2, weight: 1.2, spot: [9.2, 19, 2.15] },
-  { kind: "flipper", index: 0, weight: 1.0 },
-  { kind: "flipper", index: 1, weight: 1.0 },
-  { kind: "flipper", index: 2, weight: 1.0 },
-  // Upper-deck bumpers and flippers visible from field 0
-  { kind: "bumper", index: 3, weight: 0.4, spot: [5.6, 51, 1.9] },
-  { kind: "bumper", index: 4, weight: 0.4, spot: [12.8, 51, 1.9] },
-  { kind: "flipper", index: 3, weight: 0.35 },
-  { kind: "flipper", index: 4, weight: 0.35 },
-];
+let attractBumpersRef = null;
+let attractElements = [];
+function getAttractElements() {
+  if (attractBumpersRef !== table.bumpers) {
+    attractBumpersRef = table.bumpers;
+    attractElements = [
+      ...table.bumpers.flatMap((bp, index) => {
+        if (bp.c[1] >= table.fields[1].y1) return [];
+        const onField0 = bp.c[1] < table.fields[0].y1;
+        return [{
+          kind: "bumper",
+          index,
+          weight: onField0 ? 1.2 : 0.4,
+          spot: [bp.c[0], bp.c[1], bp.r * 1.85],
+        }];
+      }),
+      { kind: "flipper", index: 0, weight: 1.0 },
+      { kind: "flipper", index: 1, weight: 1.0 },
+      { kind: "flipper", index: 2, weight: 1.0 },
+      { kind: "flipper", index: 3, weight: 0.35 },
+      { kind: "flipper", index: 4, weight: 0.35 },
+    ];
+    attract.flashes.length = 0;
+    attract.recent.length = 0;
+    if (attract.bumpers.length < table.bumpers.length) {
+      attract.bumpers = new Float32Array(table.bumpers.length);
+    }
+  }
+  return attractElements;
+}
 
 const attract = {
   wasActive: false,
@@ -562,16 +579,16 @@ function flashEnvelope(age, duration) {
   return k * k;
 }
 
-function pickAttractElement() {
+function pickAttractElement(elements) {
   const recent = attract.recent;
   let totalWeight = 0;
-  for (let i = 0; i < ATTRACT_ELEMENTS.length; i++) {
-    if (!recent.includes(i)) totalWeight += ATTRACT_ELEMENTS[i].weight;
+  for (let i = 0; i < elements.length; i++) {
+    if (!recent.includes(i)) totalWeight += elements[i].weight;
   }
   let r = Math.random() * totalWeight;
-  for (let i = 0; i < ATTRACT_ELEMENTS.length; i++) {
+  for (let i = 0; i < elements.length; i++) {
     if (recent.includes(i)) continue;
-    r -= ATTRACT_ELEMENTS[i].weight;
+    r -= elements[i].weight;
     if (r <= 0) {
       recent.push(i);
       if (recent.length > 2) recent.shift();
@@ -620,10 +637,11 @@ function updateAttract(dt) {
     resetAttractState();
   }
 
+  const elements = getAttractElements();
   attract.time += dt;
   attract.nextTrigger -= dt;
   if (attract.nextTrigger <= 0) {
-    attract.flashes.push({ index: pickAttractElement(), age: 0 });
+    attract.flashes.push({ index: pickAttractElement(elements), age: 0 });
     attract.nextTrigger = ATTRACT_FLASH_INTERVAL * (0.92 + Math.random() * 0.16);
   }
 
@@ -642,7 +660,8 @@ function updateAttract(dt) {
     }
     const level = flashEnvelope(f.age, ATTRACT_FLASH_DURATION);
     if (level <= 0) continue;
-    const el = ATTRACT_ELEMENTS[f.index];
+    const el = elements[f.index];
+    if (!el) continue;
     if (el.kind === "bumper") {
       attract.bumpers[el.index] = Math.max(attract.bumpers[el.index], level);
       if (el.spot) addAttractSpot(el.spot[0], el.spot[1], level * 0.65, el.spot[2]);
@@ -1123,11 +1142,19 @@ const STATIC_WALLS = table.walls
 
 const STATIC_WALL_POSTS = WALL_POSTS.map(([x, y]) => post(x, y, WALL_THICK / 2, 0, WALL_HEIGHT));
 
-const STATIC_BUMPERS = table.bumpers.map(bp => ({
-  body: post(bp.c[0], bp.c[1], bp.r * 0.90, 0, 0.95),
-  ring: post(bp.c[0], bp.c[1], bp.r * 1.02, 0.12, 0.28),
-  cap: post(bp.c[0], bp.c[1], bp.r * 0.75, 0.95, 0.14),
-}));
+const bumperModels = new WeakMap();
+function getBumperModels(bp) {
+  let m = bumperModels.get(bp);
+  if (!m) {
+    m = {
+      body: post(bp.c[0], bp.c[1], bp.r * 0.90, 0, 0.95),
+      ring: post(bp.c[0], bp.c[1], bp.r * 1.02, 0.12, 0.28),
+      cap: post(bp.c[0], bp.c[1], bp.r * 0.75, 0.95, 0.14),
+    };
+    bumperModels.set(bp, m);
+  }
+  return m;
+}
 
 const FLIPPER_PIN_MATRIX = post(0, 0, 0.22, FLIPPER_HEIGHT, 0.08);
 const PLUNGER_X = (LANE_X + table.fields[0].x1) / 2;
@@ -1144,8 +1171,8 @@ function drawCabinet(cab, i) {
 }
 
 function drawBumper(bp, i) {
-  const flash = game.attract ? attract.bumpers[i] * 2.6 : 1 + bp.lit * 25;
-  const m = STATIC_BUMPERS[i];
+  const flash = game.attract ? (attract.bumpers[i] ?? 0) * 2.6 : 1 + bp.lit * 25;
+  const m = getBumperModels(bp);
   draw(cylinderMesh, m.body, MATERIALS.bumper);
   draw(cylinderMesh, m.ring, MATERIALS.bumperRing, flash);
   draw(cylinderMesh, m.cap, MATERIALS.bumperCap, flash);

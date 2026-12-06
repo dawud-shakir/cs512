@@ -12,22 +12,30 @@ export const MAX_ACTIVE_BALLS = 3;
 export const TRANSITION_DURATION = 2.5;
 export const BALL_SAVE_DURATION = 3.5;
 export const LEVELS = [
-  { name: "Cyan Circuit",      goal: 12000,  time: 65, maxBalls: 3, mbBase: 2500, mbStep: 1500, burst: 1, palette: 0 },
-  { name: "Neon Surge",        goal: 30000,  time: 60, maxBalls: 4, mbBase: 3200, mbStep: 1800, burst: 1, palette: 0 },
-  { name: "Magenta Overdrive", goal: 65000,  time: 55, maxBalls: 4, mbBase: 4000, mbStep: 2200, burst: 1, palette: 1 },
-  { name: "Amber Meltdown",    goal: 110000, time: 55, maxBalls: 5, mbBase: 4800, mbStep: 2600, burst: 1, palette: 2 },
-  { name: "Hyper Rush",        goal: 175000, time: 50, maxBalls: 5, mbBase: 5500, mbStep: 3000, burst: 1, palette: 1 },
+  { name: "Practice", goal: 8000,  time: 65, maxBalls: 3, mbBase: 2500, mbStep: 1500, burst: 1, palette: 0 },
+  { name: "Rally",    goal: 16000, time: 58, maxBalls: 3, mbBase: 3500, mbStep: 2000, burst: 1, palette: 0 },
+  { name: "Tempo",    goal: 28000, time: 52, maxBalls: 3, mbBase: 4500, mbStep: 2500, burst: 1, palette: 1 },
+  { name: "Pressure", goal: 45000, time: 48, maxBalls: 3, mbBase: 6000, mbStep: 3000, burst: 1, palette: 2 },
+  { name: "Overtime", goal: 65000, time: 45, maxBalls: 2, mbBase: 8000, mbStep: 4000, burst: 1, palette: 1 },
 ];
+function romanNumeral(n) {
+  const numerals = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+  let out = "";
+  for (const [val, sym] of numerals) {
+    while (n >= val) { out += sym; n -= val; }
+  }
+  return out;
+}
 export function levelConfig(index) {
   if (index < LEVELS.length) return LEVELS[index];
   const extra = index - LEVELS.length + 1;
   return {
-    name: `Overdrive ${index + 1}`,
-    goal: 175000 + extra * 90000,
-    time: 50,
-    maxBalls: 5,
-    mbBase: 5500,
-    mbStep: 3000,
+    name: `Overtime ${romanNumeral(extra + 1)}`,
+    goal: 65000 + extra * 25000,
+    time: Math.max(35, 45 - extra * 2),
+    maxBalls: 2,
+    mbBase: 8000 + extra * 1500,
+    mbStep: 4000,
     burst: 1,
     palette: (index + 1) % 3,
   };
@@ -35,6 +43,8 @@ export function levelConfig(index) {
 export const COMBO_TIMEOUT = 2;
 export const COMBO_STEP = 2;
 export const MAX_MULTIPLIER = 5;
+export const ARCADE_COMBO_STEP = 4;
+export const ARCADE_MAX_MULTIPLIER = 3;
 export const LANE_X = 18.4;
 export const FLIPPER_Y = 4.6;
 export const GATE_X = 9.2;
@@ -119,6 +129,17 @@ export const GATES = [
   gate(GATE_X, FIELDS[1], FIELDS[2]),
 ];
 
+export const CLASSIC_BUMPERS = [
+  { c: [6, 24], r: 1.2, kick: 13, points: 100, lit: 0 },
+  { c: [12.4, 24], r: 1.2, kick: 13, points: 100, lit: 0 },
+  { c: [9.2, 19], r: 1.2, kick: 13, points: 100, lit: 0 },
+  { c: [5.6, 51], r: 1.0, kick: 13, points: 200, lit: 0 },
+  { c: [12.8, 51], r: 1.0, kick: 13, points: 200, lit: 0 },
+  { c: [6.2, 75.5], r: 1.0, kick: 13, points: 500, lit: 0 },
+  { c: [12.2, 75.5], r: 1.0, kick: 13, points: 500, lit: 0 },
+  { c: [9.2, 77.5], r: 1.0, kick: 13, points: 500, lit: 0 },
+];
+
 export const table = {
   fields: FIELDS,
   gates: GATES,
@@ -145,16 +166,7 @@ export const table = {
     ...chain([[2.2, 72.2], [2.2, 73], ...arc(9.2, 73, 7, Math.PI, 0, 24), [16.2, 72.2]]),
     ...GATES.flatMap(g => g.walls),
   ],
-  bumpers: [
-    { c: [6, 24], r: 1.2, kick: 13, points: 100, lit: 0 },
-    { c: [12.4, 24], r: 1.2, kick: 13, points: 100, lit: 0 },
-    { c: [9.2, 19], r: 1.2, kick: 13, points: 100, lit: 0 },
-    { c: [5.6, 51], r: 1.0, kick: 13, points: 200, lit: 0 },
-    { c: [12.8, 51], r: 1.0, kick: 13, points: 200, lit: 0 },
-    { c: [6.2, 75.5], r: 1.0, kick: 13, points: 500, lit: 0 },
-    { c: [12.2, 75.5], r: 1.0, kick: 13, points: 500, lit: 0 },
-    { c: [9.2, 77.5], r: 1.0, kick: 13, points: 500, lit: 0 },
-  ],
+  bumpers: CLASSIC_BUMPERS.map(bp => ({ ...bp, c: [...bp.c] })),
   flippers: [
     makeFlipper([5.4, 4.6], +1),
     makeFlipper([13.0, 4.6], -1),
@@ -171,5 +183,203 @@ export const table = {
 export function flipperTip(f, angle = f.angle) {
   return [f.pivot[0] + f.side * f.length * Math.cos(angle),
           f.pivot[1] + f.length * Math.sin(angle)];
+}
+
+function distToSegment(p, a, b) {
+  const abx = b[0] - a[0], aby = b[1] - a[1];
+  const lenSq = abx * abx + aby * aby;
+  const t = lenSq > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * abx + (p[1] - a[1]) * aby) / lenSq)) : 0;
+  return Math.hypot(p[0] - (a[0] + abx * t), p[1] - (a[1] + aby * t));
+}
+
+function fieldBox(fieldIndex, r) {
+  if (fieldIndex === 0) return { x0: 2.3 + r, x1: 16.8 - r, y0: 11.8 + r, y1: 31.2 - r };
+  if (fieldIndex === 1) return { x0: 3.55 + r, x1: 14.85 - r, y0: 46.8 + r, y1: 59.8 - r };
+  return { x0: 3.5 + r, x1: 14.9 - r, y0: 72.8 + r, y1: 79.0 - r };
+}
+
+function inFieldBounds(c, r, fieldIndex) {
+  const box = fieldBox(fieldIndex, r);
+  if (c[0] < box.x0 || c[0] > box.x1 || c[1] < box.y0 || c[1] > box.y1) return false;
+  if (fieldIndex === 0) {
+    if (Math.hypot(c[0] - 0.6, c[1] - 24) < r + 3.5) return false;
+    if (Math.hypot(c[0] - 9.2, c[1] - 16) < r + 1.15) return false;
+  } else if (fieldIndex === 2) {
+    if (Math.hypot(c[0] - 9.2, c[1] - 73) > 7 - 1.3 - r) return false;
+  }
+  return true;
+}
+
+function canPlaceBumper(c, r, fieldIndex, placed) {
+  if (!inFieldBounds(c, r, fieldIndex)) return false;
+  for (let i = 0; i < placed.length; i++) {
+    const b = placed[i];
+    if (Math.hypot(c[0] - b.c[0], c[1] - b.c[1]) < r + b.r + 1.35) return false;
+  }
+  for (let i = 0; i < table.walls.length; i++) {
+    const w = table.walls[i];
+    if (distToSegment(c, w.a, w.b) < r + 1.3) return false;
+  }
+  for (let i = 0; i < table.flippers.length; i++) {
+    const f = table.flippers[i];
+    if (distToSegment(c, f.pivot, flipperTip(f, f.restAngle)) < r + f.radius + 1.3) return false;
+    if (distToSegment(c, f.pivot, flipperTip(f, f.upAngle)) < r + f.radius + 1.3) return false;
+  }
+  return true;
+}
+
+function ringPoints(cx, cy, rx, ry, count, phase = 0) {
+  return Array.from({ length: count }, (_, i) => {
+    const a = phase + (2 * Math.PI * i) / count;
+    return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
+  });
+}
+
+function fieldPatternCandidates(fieldIndex, levelIndex, count) {
+  const tier = Math.min(4, levelIndex);
+  const flip = Math.random() < 0.5 ? 1 : -1;
+  const phase = Math.random() * Math.PI * 2;
+  if (fieldIndex === 0) {
+    const cx = 9.4 + (Math.random() - 0.5) * 1.4;
+    const cy = 22.0 + (Math.random() - 0.5) * 1.4;
+    if (tier === 0) {
+      return [
+        [cx - 3.6, cy + 2.6], [cx + 3.6, cy + 2.6],
+        [cx, cy - 2.4], [cx + flip * 2.2, cy + 5.8],
+      ];
+    }
+    if (tier === 1) {
+      return [
+        [cx - 4.4, cy + 3.4], [cx + 4.4, cy + 3.4],
+        [cx - 2.3, cy - 0.8], [cx + 2.3, cy - 0.8],
+        [cx, cy - 4.8],
+      ];
+    }
+    if (tier === 2) {
+      return [
+        ...ringPoints(cx, cy, 4.4, 4.8, 5, phase),
+        [cx, cy],
+      ];
+    }
+    if (tier === 3) {
+      return [
+        [cx - 4.4, cy + 4.8], [cx - 4.0, cy + 0.8], [cx - 3.6, cy - 3.2],
+        [cx + 4.4, cy + 4.8], [cx + 4.0, cy + 0.8], [cx + 3.6, cy - 3.2],
+        [cx, cy + 3.0], [cx, cy - 1.6],
+      ];
+    }
+    const pts = [];
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.4) / count;
+      const a = phase + t * Math.PI * 3.1 * flip;
+      const rad = 1.6 + t * 4.4;
+      pts.push([cx + rad * Math.cos(a), cy + rad * 1.25 * Math.sin(a)]);
+    }
+    return pts;
+  }
+  if (fieldIndex === 1) {
+    const cx = 9.2 + (Math.random() - 0.5) * 0.8;
+    const cy = 53.0 + (Math.random() - 0.5) * 0.8;
+    if (tier === 0) {
+      return [[cx - 3.2, cy + 1.8], [cx + 3.2, cy + 1.8], [cx, cy - 2.8]];
+    }
+    if (tier === 1) {
+      return [[cx - 3.4, cy], [cx + 3.4, cy], [cx, cy + 3.4], [cx, cy - 3.4]];
+    }
+    if (tier === 2) {
+      return [...ringPoints(cx, cy, 3.6, 3.6, 4, phase), [cx, cy]];
+    }
+    if (tier === 3) {
+      return [
+        [cx - 3.6, cy + 3.6], [cx + 3.6, cy + 3.6],
+        [cx - 3.6, cy - 2.6], [cx + 3.6, cy - 2.6],
+        [cx, cy + 0.6], [cx + flip * 1.8, cy - 4.4],
+      ];
+    }
+    return [...ringPoints(cx, cy, 3.8, 3.8, 6, phase), [cx, cy]];
+  }
+  const cx = 9.2, cy = 73.0;
+  if (tier === 0) {
+    return [[cx - 2.9, 75.3], [cx + 2.9, 75.3], [cx + flip * 0.4, 77.5]];
+  }
+  if (tier === 1) {
+    return [[cx - 3.5, 74.6], [cx + 3.5, 74.6], [cx - 1.6, 77.2], [cx + 1.6, 77.2]];
+  }
+  const outerCount = Math.min(4, count - 1);
+  const arcPts = Array.from({ length: outerCount }, (_, i) => {
+    const a = 0.25 + ((Math.PI - 0.5) * i) / Math.max(1, outerCount - 1);
+    return [cx + 3.9 * Math.cos(a), cy + 3.9 * Math.sin(a)];
+  });
+  return [...arcPts, [cx - 1.4 * flip, 74.2], [cx + 1.4 * flip, 74.2]];
+}
+
+function placeFieldBumpers(fieldIndex, count, baseRadius, points, levelIndex, placed) {
+  const candidates = fieldPatternCandidates(fieldIndex, levelIndex, count);
+  const jitter = fieldIndex === 2 ? 0.55 : 1.05;
+  let fieldCount = 0;
+
+  for (let i = 0; i < candidates.length && fieldCount < count; i++) {
+    const anchor = candidates[i];
+    for (let attempt = 0; attempt < 18; attempt++) {
+      const scale = attempt < 8 ? jitter : jitter * 0.45;
+      const c = attempt === 17
+        ? [...anchor]
+        : [anchor[0] + (Math.random() - 0.5) * 2 * scale, anchor[1] + (Math.random() - 0.5) * 2 * scale];
+      const r = Math.max(0.66, baseRadius + (Math.random() - 0.5) * 0.14);
+      if (canPlaceBumper(c, r, fieldIndex, placed)) {
+        placed.push({ c, r, kick: 13, points, lit: 0 });
+        fieldCount++;
+        break;
+      }
+    }
+  }
+
+  const box = fieldBox(fieldIndex, baseRadius);
+  for (let attempt = 0; attempt < 240 && fieldCount < count; attempt++) {
+    const r = Math.max(0.66, baseRadius - (attempt > 120 ? 0.08 : 0) + (Math.random() - 0.5) * 0.12);
+    const c = [
+      box.x0 + Math.random() * Math.max(0.2, box.x1 - box.x0),
+      box.y0 + Math.random() * Math.max(0.2, box.y1 - box.y0),
+    ];
+    if (canPlaceBumper(c, r, fieldIndex, placed)) {
+      placed.push({ c, r, kick: 13, points, lit: 0 });
+      fieldCount++;
+    }
+  }
+}
+
+const ARCADE_BUMPER_LAYOUTS = [
+  { counts: [4, 3, 3], radii: [1.05, 0.95, 0.90] },
+  { counts: [5, 4, 4], radii: [0.98, 0.88, 0.82] },
+  { counts: [6, 5, 5], radii: [0.92, 0.82, 0.75] },
+  { counts: [8, 6, 5], radii: [0.85, 0.78, 0.72] },
+  { counts: [9, 7, 6], radii: [0.80, 0.74, 0.68] },
+];
+
+export function resetClassicBumpers() {
+  table.bumpers = CLASSIC_BUMPERS.map(bp => ({ ...bp, c: [...bp.c] }));
+}
+
+export function generateArcadeBumpers(levelIndex = 0) {
+  const extra = Math.max(0, levelIndex - ARCADE_BUMPER_LAYOUTS.length + 1);
+  const layout = levelIndex < ARCADE_BUMPER_LAYOUTS.length
+    ? ARCADE_BUMPER_LAYOUTS[levelIndex]
+    : {
+        counts: [9 + Math.min(3, extra), 7 + Math.min(2, Math.floor(extra / 2)), 6],
+        radii: [0.76, 0.72, 0.68],
+      };
+  const points = [100, 200, 500];
+  const placed = [];
+  for (let fieldIndex = 0; fieldIndex < 3; fieldIndex++) {
+    placeFieldBumpers(
+      fieldIndex,
+      layout.counts[fieldIndex],
+      layout.radii[fieldIndex],
+      points[fieldIndex],
+      levelIndex,
+      placed,
+    );
+  }
+  table.bumpers = placed;
 }
 

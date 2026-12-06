@@ -1,14 +1,14 @@
 import { identity, multiply, orthonormalize, rotateAxis } from "../math/mat4.js";
 import {
-  ARROW_LIT, ARROW_REACH, AIM_MARGIN, AIM_SPACING, AIM_SPEED_STEP,
-  AIM_TARGET_SPREAD, AIM_TARGET_STEP, BALL_RADIUS, BALL_SAVE_DURATION,
-  COMBO_STEP, COMBO_TIMEOUT, FIELDS, FLIPPER_Y,
-  GATE_HALF, GRAVITY, LAUNCH_CHARGE_SPEED, LAUNCH_FLASH, LAUNCH_SPEED, LANE_X,
+  ARCADE_COMBO_STEP, ARCADE_MAX_MULTIPLIER, ARROW_LIT, ARROW_REACH, AIM_MARGIN,
+  AIM_SPACING, AIM_SPEED_STEP, AIM_TARGET_SPREAD, AIM_TARGET_STEP, BALL_RADIUS,
+  BALL_SAVE_DURATION, COMBO_STEP, COMBO_TIMEOUT, FIELDS, FLIPPER_Y, GATE_HALF,
+  GRAVITY, LAUNCH_CHARGE_SPEED, LAUNCH_FLASH, LAUNCH_SPEED, LANE_X,
   MAX_ACTIVE_BALLS, MAX_MULTIPLIER, MAX_SPEED, MULTIBALL_RESPAWN_BASE,
   MULTIBALL_RESPAWN_CAP, MULTIBALL_RESPAWN_ESCALATION, MULTIBALL_SCORE,
-  MULTIBALL_THIRD_BALL_BONUS, SUBSTEPS,
-  TILT_GRAVITY, TILT_MAX, TILT_SPEED, TRANSITION_DURATION, WALL_SOUND_DV,
-  fieldIndexForY, flipperTip, levelConfig, table,
+  MULTIBALL_THIRD_BALL_BONUS, SUBSTEPS, TILT_GRAVITY, TILT_MAX, TILT_SPEED,
+  TRANSITION_DURATION, WALL_SOUND_DV, fieldIndexForY, flipperTip,
+  generateArcadeBumpers, levelConfig, resetClassicBumpers, table,
 } from "./table.js";
 
 function createBall(p = [0, 0], v = [0, 0], tint = null) {
@@ -17,7 +17,6 @@ function createBall(p = [0, 0], v = [0, 0], tint = null) {
     v,
     rotation: identity(),
     tint,
-    highestField: fieldIndexForY(p[1]),
     bumperContacts: new Set(),
     arrowContacts: new Set(),
     flipperKicks: new Set(),
@@ -57,6 +56,7 @@ export const game = {
   transitionTimer: 0,
   transitionData: null,
   ballSaveTimer: 0,
+  arcadeHighestField: 0,
   popups: [],
   gameOverReason: null,
   sounds: new Set(),
@@ -79,7 +79,7 @@ function addPopup(x, y, text, tone = "pts") {
 
 function addBonusTime(seconds, x = null, y = null, label = null) {
   if (game.mode !== "arcade" || game.state !== "play") return;
-  const cap = game.timeMax + 15;
+  const cap = game.timeMax + 10;
   game.timeLeft = Math.min(cap, game.timeLeft + seconds);
   if (game.timeLeft > 10) game.lastCountdownTick = null;
   if (x !== null && y !== null) addPopup(x, y, label ?? `+${seconds}s TIME`, "time");
@@ -92,15 +92,19 @@ function resetCombo() {
 }
 
 function registerBumperHit(points, bp) {
+  const isArcade = game.mode === "arcade";
+  const step = isArcade ? ARCADE_COMBO_STEP : COMBO_STEP;
+  const maxMult = isArcade ? ARCADE_MAX_MULTIPLIER : MAX_MULTIPLIER;
+  const basePoints = isArcade ? (points >= 500 ? 225 : points >= 200 ? 150 : points) : points;
   game.combo++;
   game.comboTimer = COMBO_TIMEOUT;
-  game.multiplier = Math.min(MAX_MULTIPLIER, 1 + Math.floor((game.combo - 1) / COMBO_STEP));
-  const gained = points * game.multiplier;
+  game.multiplier = Math.min(maxMult, 1 + Math.floor((game.combo - 1) / step));
+  const gained = basePoints * game.multiplier;
   game.score += gained;
   if (bp && (game.activeBalls.length <= 6 || game.combo % 4 === 0)) {
     addPopup(bp.c[0], bp.c[1], `+${gained}`, "pts");
-    if (game.mode === "arcade" && game.combo % 6 === 0 && game.timeLeft < game.timeMax + 15) {
-      addBonusTime(bp.points >= 500 ? 2 : 1, bp.c[0], bp.c[1] + 1.4, bp.points >= 500 ? "+2s TIME" : "+1s TIME");
+    if (isArcade && game.combo % 12 === 0 && game.timeLeft < game.timeMax + 10) {
+      addBonusTime(1, bp.c[0], bp.c[1] + 1.4, "+1s TIME");
     }
   }
 }
@@ -186,8 +190,11 @@ export function newGame(mode = game.mode) {
   game.transitionTimer = 0;
   game.transitionData = null;
   game.ballSaveTimer = 0;
+  game.arcadeHighestField = 0;
   game.popups = [];
   game.gameOverReason = null;
+  if (game.mode === "arcade") generateArcadeBumpers(0);
+  else resetClassicBumpers();
   clearTableLights();
   resetBall();
 }
@@ -581,17 +588,18 @@ function advanceLevel() {
   game.lastCountdownTick = null;
   game.transitionData = null;
   game.ballSaveTimer = BALL_SAVE_DURATION;
+  game.arcadeHighestField = 0;
+  game.multiballCandidate = null;
+  game.multiballsEarned = 0;
   game.multiballFloorScore = game.score;
   game.nextMultiballScore = game.score + cfg.mbBase;
+  resetCombo();
+  generateArcadeBumpers(game.level);
+  clearTableLights();
+  game.ball = createBall([9.2, 16], [6, 14]);
+  game.activeBalls = [game.ball];
+  game.field = 0;
   game.state = "play";
-  if (game.activeBalls.length > cfg.maxBalls) {
-    game.activeBalls.length = cfg.maxBalls;
-    game.ball = game.activeBalls[0];
-  }
-  if (game.activeBalls.length === 0) {
-    game.ball = createBall([9.2, 16], [6, 14]);
-    game.activeBalls = [game.ball];
-  }
 }
 
 export function stepPhysics(dt) {
@@ -677,12 +685,9 @@ export function stepPhysics(dt) {
       balls[b].rotation = orthonormalize(balls[b].rotation);
       if (game.mode === "arcade") {
         const f = fieldIndexForY(balls[b].p[1]);
-        if (f > balls[b].highestField) {
-          balls[b].highestField = f;
+        if (f > game.arcadeHighestField) {
+          game.arcadeHighestField = f;
           addBonusTime(3, balls[b].p[0], balls[b].p[1], `FIELD ${f + 1} +3s`);
-          if (game.activeBalls.length < activeMaxBalls()) {
-            spawnExtraBall(balls[b], { advanceProgression: false, fieldIndex: f });
-          }
         }
       }
     }
