@@ -88,12 +88,18 @@ const LIGHTS = [
 ];
 
 const PALETTES = [
-  { fog: [0.03, 0.12, 0.32], sky: [0.0, 0.02, 0.08], rail: [0.8, 2.6, 5.0], flipper: [2.2, 4.4, 5.0], bumper: [0.6, 1.8, 5.0],
-    insert: [0.5, 1.6, 3.6], grid: [0.1, 0.4, 0.9], trail: [2.0, 4.5, 7.0], block: [0.05, 0.2, 0.48] },
-  { fog: [0.13, 0.02, 0.12], sky: [0.03, 0.0, 0.03], rail: [1.0, 3.6, 4.2], flipper: [1.6, 4.4, 4.8], bumper: [5.0, 0.8, 3.2],
-    insert: [3.0, 0.4, 1.8], grid: [0.9, 0.12, 0.6], trail: [7.0, 2.6, 5.4], block: [0.48, 0.07, 0.38] },
-  { fog: [0.16, 0.06, 0.01], sky: [0.04, 0.01, 0.0], rail: [5.0, 2.0, 0.4], flipper: [5.0, 4.0, 1.0], bumper: [5.0, 1.4, 0.3],
-    insert: [3.0, 1.2, 0.2], grid: [0.9, 0.35, 0.06], trail: [7.0, 4.6, 1.6], block: [0.48, 0.19, 0.04] },
+  {
+    fog: [0.03, 0.12, 0.32], sky: [0.0, 0.02, 0.08], rail: [0.8, 2.6, 5.0], flipper: [2.2, 4.4, 5.0], bumper: [0.6, 1.8, 5.0],
+    insert: [0.5, 1.6, 3.6], grid: [0.1, 0.4, 0.9], trail: [2.0, 4.5, 7.0], block: [0.05, 0.2, 0.48]
+  },
+  {
+    fog: [0.13, 0.02, 0.12], sky: [0.03, 0.0, 0.03], rail: [1.0, 3.6, 4.2], flipper: [1.6, 4.4, 4.8], bumper: [5.0, 0.8, 3.2],
+    insert: [3.0, 0.4, 1.8], grid: [0.9, 0.12, 0.6], trail: [7.0, 2.6, 5.4], block: [0.48, 0.07, 0.38]
+  },
+  {
+    fog: [0.16, 0.06, 0.01], sky: [0.04, 0.01, 0.0], rail: [5.0, 2.0, 0.4], flipper: [5.0, 4.0, 1.0], bumper: [5.0, 1.4, 0.3],
+    insert: [3.0, 1.2, 0.2], grid: [0.9, 0.35, 0.06], trail: [7.0, 4.6, 1.6], block: [0.48, 0.19, 0.04]
+  },
 ];
 
 const IS_MOBILE = matchMedia("(pointer: coarse)").matches;
@@ -101,6 +107,8 @@ const SHADOW_MAP_SIZE = IS_MOBILE ? 1024 : 2048;
 const MAX_DPR = IS_MOBILE ? 1.5 : 2;
 const ENVIRONMENT_SIZE = 128;
 const STAR_SCALE = 150, ENVIRONMENT_STAR_SCALE = 16;
+
+// Five faced cubemap for ball to sample from for its reflection
 const CUBE_FACES = [
   { dir: [1, 0, 0], up: [0, -1, 0] },
   { dir: [-1, 0, 0], up: [0, -1, 0] },
@@ -108,7 +116,7 @@ const CUBE_FACES = [
   { dir: [0, -1, 0], up: [0, 0, -1] },
   { dir: [0, 0, 1], up: [0, -1, 0] },
 ];
-// How many resolution levels while blooming 
+// How many repeat levels while blurring
 const BLOOM_LEVELS = 4;
 // At least this brightness for bloom (HDR)
 const BLOOM_THRESHOLD = 1.0;
@@ -268,24 +276,24 @@ const trailUniforms = getUniforms(trailProgram, ["uModelView", "uProjection", "u
 
 //Original procedural sky
 const skyProgram = createProgram(
-    SKY_VERTEX_SHADER,
-    SKY_FRAGMENT_SHADER2
+  SKY_VERTEX_SHADER,
+  SKY_FRAGMENT_SHADER2
 );
 
 const skyUniforms = getUniforms(skyProgram, [
-    "uView", "uProjection", "uFogColor",
-    "uSkyColor", "uGridColor", "uTime", "uStarScale", "uConformalSky", "uSkyStyle",
+  "uView", "uProjection", "uFogColor",
+  "uSkyColor", "uGridColor", "uTime", "uStarScale", "uConformalSky", "uSkyStyle",
 ]);
 
 //Conformally transformed sky texture
 const textureSkyProgram = createProgram(
-    POST_VERTEX_SHADER,
-    SKY_FRAGMENT_SHADER
+  POST_VERTEX_SHADER,
+  SKY_FRAGMENT_SHADER
 );
 
 const textureSkyUniforms = getUniforms(
-    textureSkyProgram,
-    ["uSky"]
+  textureSkyProgram,
+  ["uSky"]
 );
 
 const blurProgram = createProgram(POST_VERTEX_SHADER, BLUR_FRAGMENT_SHADER);
@@ -335,9 +343,9 @@ const sceneTarget = createTarget();
 
 // 
 const bloomLevels = [];
-for (let i = 0; i < BLOOM_LEVELS; i++) 
-    // We are doing a pyramid for the bloom: temp stores the 1d horz gaussian result, which is passed to blur for 1d vert gaussian, which is passed to the next smaller level
-    bloomLevels.push({ temp: createTarget(), blur: createTarget() });
+for (let i = 0; i < BLOOM_LEVELS; i++)
+  // We are doing a pyramid for the bloom: temp stores the 1d horz gaussian result, which is passed to blur for 1d vert gaussian, which is passed to the next smaller level
+  bloomLevels.push({ temp: createTarget(), blur: createTarget() });
 
 const colorRenderbuffer = createRenderbuffer();
 const depthRenderbuffer = createRenderbuffer();
@@ -358,6 +366,7 @@ const reflectionTarget = createTarget();
 const reflectionDepth = createRenderbuffer();
 gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, reflectionDepth);
 
+// bind cubemap's texture so shaders can sample it
 const environmentMap = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_CUBE_MAP, environmentMap);
 gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, HDR_INTERNAL_FORMAT, ENVIRONMENT_SIZE, ENVIRONMENT_SIZE);
@@ -365,6 +374,7 @@ gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 gl.activeTexture(gl.TEXTURE6);
 gl.bindTexture(gl.TEXTURE_CUBE_MAP, environmentMap);
+// create FBO
 gl.activeTexture(gl.TEXTURE0);
 const environmentFramebuffer = gl.createFramebuffer();
 gl.bindFramebuffer(gl.FRAMEBUFFER, environmentFramebuffer);
@@ -381,7 +391,7 @@ function sizeTarget(target, w, h) {
 }
 
 function allocateMsaaBuffers(w, h) {
-   // if the sample count is more than zero, use msaa, otherwise use regular ol' renderbuffer
+  // if the sample count is more than zero, use msaa, otherwise use regular ol' renderbuffer
   gl.bindRenderbuffer(gl.RENDERBUFFER, colorRenderbuffer); // where we will store the samples' colors
   if (samples > 0) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, HDR_INTERNAL_FORMAT, w, h);
   else gl.renderbufferStorage(gl.RENDERBUFFER, HDR_INTERNAL_FORMAT, w, h);  // no msaa
@@ -721,6 +731,8 @@ function attractCoilBoost(i) {
 function createTrailBuffer(name, size) {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+
+  // Two vertices per stored position (the floor is the third vertex of the triangle strip)
   gl.bufferData(gl.ARRAY_BUFFER, TRAIL_LENGTH * 2 * size * 4, gl.DYNAMIC_DRAW);
   gl.vertexAttribPointer(ATTRIBUTES[name], size, gl.FLOAT, false, 0, 0);
   gl.enableVertexAttribArray(ATTRIBUTES[name]);
@@ -779,8 +791,10 @@ const palette = structuredClone(PALETTES[0]);
 
 const MATERIALS = {
   playfield: { color: [0.04, 0.05, 0.08], ks: 0.5, shininess: 40, emissive: palette.insert },
-  ground: { color: [0.02, 0.025, 0.04], ks: 0.2, shininess: 16, emissive: palette.grid, shade: 0.75, texture: gridTexture,
-            normalMap: gridNormalMap, repeat: [(GROUND.x1 - GROUND.x0) / GROUND.cell, (GROUND.y1 - GROUND.y0) / GROUND.cell] },
+  ground: {
+    color: [0.02, 0.025, 0.04], ks: 0.2, shininess: 16, emissive: palette.grid, shade: 0.75, texture: gridTexture,
+    normalMap: gridNormalMap, repeat: [(GROUND.x1 - GROUND.x0) / GROUND.cell, (GROUND.y1 - GROUND.y0) / GROUND.cell]
+  },
   block: { color: [0.06, 0.075, 0.1], ks: 0.2, shininess: 16, top: palette.block, shade: 0.75 },
   cabinet: { color: [0.03, 0.035, 0.05], ks: 0.4, shininess: 40 },
   rail: { color: [0.05, 0.05, 0.06], ks: 0.4, shininess: 40, emissive: palette.rail },
@@ -976,7 +990,7 @@ function lightProjection() {
 
 const IDENTITY_MAT = identity();
 const SHADOW_BIAS = multiply(translate(0.5, 0.5, 0.5), scale(0.5, 0.5, 0.5));
-const ENV_PROJECTION = perspective(Math.PI / 2, 1, 0.1, 200);
+const ENV_PROJECTION = perspective(Math.PI / 2, 1, 0.1, 200);  // 90 deg FOV
 let view, board, lightViewProjection, shadowMatrix;
 let mirrorStrength = 0;
 let shadowPass = false;
@@ -1352,9 +1366,12 @@ function setView(matrix, clipPlane) {
 }
 
 function drawEnvironment() {
+
   const envPos = game.activeBalls.length === 1
     ? game.activeBalls[0].p
     : center(rect(table.fields[game.field]));
+
+  // put camera at the ball
   const eye = transformPoint(board, [envPos[0], envPos[1], BALL_RADIUS]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, environmentFramebuffer);
   gl.viewport(0, 0, ENVIRONMENT_SIZE, ENVIRONMENT_SIZE);
@@ -1362,12 +1379,14 @@ function drawEnvironment() {
   gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniformMatrix4fv(uniforms.uProjection, false, ENV_PROJECTION);
+
+  // loop over all 6 cubemap faces and render the scene onto each face
   CUBE_FACES.forEach(({ dir, up }, i) => {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, environmentMap, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     setView(lookAt(eye, add(eye, dir), up), NO_CLIP);
-    drawSky2(ENV_PROJECTION, ENVIRONMENT_STAR_SCALE);
-    drawScene(false);
+    drawSky2(ENV_PROJECTION, ENVIRONMENT_STAR_SCALE);   // render sky
+    drawScene(false);                                   // render scene
   });
   gl.activeTexture(gl.TEXTURE6);
   gl.bindTexture(gl.TEXTURE_CUBE_MAP, environmentMap);
@@ -1418,8 +1437,8 @@ function updateTrail(dt) {
     trail.elapsed += dt;
     while (trail.elapsed >= TRAIL_STEP) {
       trail.elapsed -= TRAIL_STEP;
-      trail.points.unshift([...ball.p]);
-      if (trail.points.length > TRAIL_LENGTH) trail.points.pop();
+      trail.points.unshift([...ball.p]);  // insert and shift everything back by one
+      if (trail.points.length > TRAIL_LENGTH) trail.points.pop(); // retire the last position
     }
     trail.points[0][0] = ball.p[0];
     trail.points[0][1] = ball.p[1];
@@ -1427,13 +1446,14 @@ function updateTrail(dt) {
 }
 
 function drawTrailPoints(trail, projection) {
+  // draw triangle strip
   if (trail.length < 2) return;
   for (let i = 0; i < trail.length; i++) {
     const [x, y] = trail[i];
     const [ax, ay] = trail[Math.max(i - 1, 0)], [bx, by] = trail[Math.min(i + 1, trail.length - 1)];
     const len = Math.hypot(ax - bx, ay - by) || 1; // len between point A and point B; or 1 for whern ball stands still
     const age = i / (TRAIL_LENGTH - 1), w = TRAIL_WIDTH * (1 - age);  // width decreases by age and fade increases with age
-    const nx = -(ay - by) / len * w, ny = (ax - bx) / len * w;    // rotate 90 deg
+    const nx = -(ay - by) / len * w, ny = (ax - bx) / len * w;    // rotate 90 deg, perpendicular to the original motion
     const pOff = i * 6;
     trailPositions[pOff] = x + nx; trailPositions[pOff + 1] = y + ny; trailPositions[pOff + 2] = BALL_RADIUS;
     trailPositions[pOff + 3] = x - nx; trailPositions[pOff + 4] = y - ny; trailPositions[pOff + 5] = BALL_RADIUS;
@@ -1479,7 +1499,7 @@ function drawBloom() {
   let source = sceneTarget, threshold = BLOOM_THRESHOLD;
   for (const level of bloomLevels) {
     blurPass(source, level.temp, [1 / level.temp.width, 0], threshold); // step 1/width horz
-    blurPass(level.temp, level.blur, [0, 1 / level.blur.height], 0);  
+    blurPass(level.temp, level.blur, [0, 1 / level.blur.height], 0);
     source = level.blur;
     threshold = 0;
   }
@@ -1576,28 +1596,28 @@ function resize() {
 
 
 function drawSky(texture) {
-    if (!texture) return;
+  if (!texture) return;
 
-    //Draw sky behind everything.
-    gl.disable(gl.DEPTH_TEST);
-    gl.depthMask(false);
+  //Draw sky behind everything.
+  gl.disable(gl.DEPTH_TEST);
+  gl.depthMask(false);
 
-    gl.useProgram(textureSkyProgram);
+  gl.useProgram(textureSkyProgram);
 
-    //Use the conformally transformed screen as the sky texture.
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.uniform1i(textureSkyUniforms.uSky, 0);
+  //Use the conformally transformed screen as the sky texture.
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.uniform1i(textureSkyUniforms.uSky, 0);
 
-    //Draw fullscreen triangle.
-    gl.bindVertexArray(null);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  //Draw fullscreen triangle.
+  gl.bindVertexArray(null);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    //Restore state for normal 3D rendering.
-    gl.depthMask(true);
-    gl.enable(gl.DEPTH_TEST);
-    gl.useProgram(program);
-    resetDrawCache();
+  //Restore state for normal 3D rendering.
+  gl.depthMask(true);
+  gl.enable(gl.DEPTH_TEST);
+  gl.useProgram(program);
+  resetDrawCache();
 }
 
 let conformalSky = null;
@@ -1787,7 +1807,7 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   setView(camera, NO_CLIP);
 
-  drawConfiguredSky(projection);  
+  drawConfiguredSky(projection);
 
   drawScene();
   drawWorld();
@@ -1809,17 +1829,17 @@ export function render(dt, insets, ballCam, zoom, dev = {}) {
   const p = dev.escherParams ?? { enabled: false };
 
   if (p.enabled || floorStyle === CONFORMAL_FLOOR) {
-      conformalSky = applyEscherGPU({
-          angle: p.angle,
-          arms: p.arms,
-          strength: p.strength,
-          repeat: p.repeat,
-          frameScale: p.frameScale,
-          pivot: [p.pivotX, p.pivotY],
-          show: false
-      });
+    conformalSky = applyEscherGPU({
+      angle: p.angle,
+      arms: p.arms,
+      strength: p.strength,
+      repeat: p.repeat,
+      frameScale: p.frameScale,
+      pivot: [p.pivotX, p.pivotY],
+      show: false
+    });
   } else {
-      conformalSky = null;
+    conformalSky = null;
   }
 
   gl.enable(gl.DEPTH_TEST);
