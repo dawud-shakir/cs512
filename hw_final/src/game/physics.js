@@ -1,13 +1,12 @@
 import { identity, multiply, orthonormalize, rotateAxis } from "../math/mat4.js";
 import {
-  ARCADE_MAX_BALLS, ARROW_LIT, ARROW_REACH, AIM_MARGIN, AIM_SPACING, AIM_SPEED_STEP,
+  ARROW_LIT, ARROW_REACH, AIM_MARGIN, AIM_SPACING, AIM_SPEED_STEP,
   AIM_TARGET_SPREAD, AIM_TARGET_STEP, BALL_RADIUS, BALL_SAVE_DURATION,
-  COMBO_STEP, COMBO_TIMEOUT, FASTMO_DURATION, FASTMO_SCALE, FIELDS, FLIPPER_Y,
+  COMBO_STEP, COMBO_TIMEOUT, FIELDS, FLIPPER_Y,
   GATE_HALF, GRAVITY, LAUNCH_CHARGE_SPEED, LAUNCH_FLASH, LAUNCH_SPEED, LANE_X,
   MAX_ACTIVE_BALLS, MAX_MULTIPLIER, MAX_SPEED, MULTIBALL_RESPAWN_BASE,
   MULTIBALL_RESPAWN_CAP, MULTIBALL_RESPAWN_ESCALATION, MULTIBALL_SCORE,
-  MULTIBALL_THIRD_BALL_BONUS, SLOWMO_DURATION, SLOWMO_SCALE, SUBSTEPS,
-  SWARM_COST, SWARM_SAVE_DURATION, TIME_CHARGE_MAX, TIME_DILATION_COST,
+  MULTIBALL_THIRD_BALL_BONUS, SUBSTEPS,
   TILT_GRAVITY, TILT_MAX, TILT_SPEED, TRANSITION_DURATION, WALL_SOUND_DV,
   fieldIndexForY, flipperTip, levelConfig, table,
 } from "./table.js";
@@ -57,10 +56,6 @@ export const game = {
   lastCountdownTick: null,
   transitionTimer: 0,
   transitionData: null,
-  timeCharge: TIME_CHARGE_MAX,
-  dilationMode: "normal",
-  dilationTimer: 0,
-  timeScale: 1,
   ballSaveTimer: 0,
   popups: [],
   gameOverReason: null,
@@ -100,13 +95,10 @@ function registerBumperHit(points, bp) {
   game.combo++;
   game.comboTimer = COMBO_TIMEOUT;
   game.multiplier = Math.min(MAX_MULTIPLIER, 1 + Math.floor((game.combo - 1) / COMBO_STEP));
-  const hyperMult = game.dilationMode === "fast" ? 2 : 1;
-  const gained = points * game.multiplier * hyperMult;
+  const gained = points * game.multiplier;
   game.score += gained;
-  game.timeCharge = Math.min(TIME_CHARGE_MAX, game.timeCharge + 3);
   if (bp && (game.activeBalls.length <= 6 || game.combo % 4 === 0)) {
-    const label = hyperMult > 1 ? `HYPER +${gained}` : `+${gained}`;
-    addPopup(bp.c[0], bp.c[1], label, hyperMult > 1 ? "hyper" : "pts");
+    addPopup(bp.c[0], bp.c[1], `+${gained}`, "pts");
     if (game.mode === "arcade" && game.combo % 6 === 0 && game.timeLeft < game.timeMax + 15) {
       addBonusTime(bp.points >= 500 ? 2 : 1, bp.c[0], bp.c[1] + 1.4, bp.points >= 500 ? "+2s TIME" : "+1s TIME");
     }
@@ -153,9 +145,6 @@ export function resetBall() {
   game.charge = 0;
   game.launch = 0;
   game.field = 0;
-  game.dilationMode = "normal";
-  game.dilationTimer = 0;
-  game.timeScale = 1;
   game.state = "ready";
 }
 
@@ -196,10 +185,6 @@ export function newGame(mode = game.mode) {
   game.lastCountdownTick = null;
   game.transitionTimer = 0;
   game.transitionData = null;
-  game.timeCharge = TIME_DILATION_COST;
-  game.dilationMode = "normal";
-  game.dilationTimer = 0;
-  game.timeScale = 1;
   game.ballSaveTimer = 0;
   game.popups = [];
   game.gameOverReason = null;
@@ -211,40 +196,6 @@ export function setGameMode(mode) {
   const next = mode === "classic" ? "classic" : "arcade";
   if (next === game.mode) return;
   newGame(next);
-}
-
-export function activateSlowMo() {
-  if (game.state !== "play" || game.dilationMode === "slow" || game.timeCharge < TIME_DILATION_COST) return false;
-  game.timeCharge -= TIME_DILATION_COST;
-  game.dilationMode = "slow";
-  game.dilationTimer = SLOWMO_DURATION;
-  game.sounds.add("slowMo");
-  addPopup(game.ball.p[0], game.ball.p[1] + 1.5, "SLOW-MO", "slow");
-  return true;
-}
-
-export function activateFastMo() {
-  if (game.state !== "play" || game.dilationMode === "fast" || game.timeCharge < TIME_DILATION_COST) return false;
-  game.timeCharge -= TIME_DILATION_COST;
-  game.dilationMode = "fast";
-  game.dilationTimer = FASTMO_DURATION;
-  game.sounds.add("fastMo");
-  addPopup(game.ball.p[0], game.ball.p[1] + 1.5, "HYPER 2x", "hyper");
-  return true;
-}
-
-export function activateSwarm() {
-  if (game.state !== "play" || game.timeCharge < SWARM_COST || game.activeBalls.length >= ARCADE_MAX_BALLS) return false;
-  game.timeCharge -= SWARM_COST;
-  const src = game.activeBalls[0] ?? null;
-  const count = ARCADE_MAX_BALLS - game.activeBalls.length;
-  for (let i = 0; i < count; i++) {
-    spawnExtraBall(src, { advanceProgression: false, fieldIndex: i % 3 === 0 ? 1 : 0 });
-  }
-  game.ballSaveTimer = Math.max(game.ballSaveTimer, SWARM_SAVE_DURATION);
-  game.sounds.add("levelClear");
-  addPopup(9.2, 20, "30-BALL SWARM!", "multiball");
-  return true;
 }
 
 export function setPlunger(down) {
@@ -617,9 +568,6 @@ function endGame(reason) {
   game.charge = 0;
   game.launch = 0;
   game.field = 0;
-  game.dilationMode = "normal";
-  game.dilationTimer = 0;
-  game.timeScale = 1;
   clearTableLights();
 }
 
@@ -646,33 +594,19 @@ function advanceLevel() {
   }
 }
 
-export function stepPhysics(dt, realDt = dt) {
-  const stepReal = realDt > 0 ? realDt : 0;
-  if (!(dt > 0) && !(stepReal > 0)) return;
+export function stepPhysics(dt) {
+  if (!(dt > 0)) return;
 
   for (let i = game.popups.length - 1; i >= 0; i--) {
-    game.popups[i].age += stepReal;
+    game.popups[i].age += dt;
     if (game.popups[i].age >= game.popups[i].life) game.popups.splice(i, 1);
   }
 
-  if (game.state === "play") {
-    if (game.dilationTimer > 0) {
-      game.dilationTimer = Math.max(0, game.dilationTimer - stepReal);
-      if (game.dilationTimer === 0) game.dilationMode = "normal";
-    }
-    const targetScale = game.dilationMode === "slow" ? SLOWMO_SCALE
-      : game.dilationMode === "fast" ? FASTMO_SCALE : 1;
-    const ease = 1 - Math.pow(0.001, stepReal);
-    game.timeScale += (targetScale - game.timeScale) * ease;
-  } else {
-    game.timeScale = 1;
-  }
-
   if (game.state === "transition") {
-    game.transitionTimer = Math.max(0, game.transitionTimer - stepReal);
-    for (const bp of table.bumpers) bp.lit = Math.max(0, bp.lit - stepReal * 0.4);
-    for (const a of table.arrows) a.lit = Math.max(0, a.lit - stepReal * 0.4);
-    const driftDt = stepReal * 0.12;
+    game.transitionTimer = Math.max(0, game.transitionTimer - dt);
+    for (const bp of table.bumpers) bp.lit = Math.max(0, bp.lit - dt * 0.4);
+    for (const a of table.arrows) a.lit = Math.max(0, a.lit - dt * 0.4);
+    const driftDt = dt * 0.12;
     const driftH = driftDt / SUBSTEPS;
     for (let i = 0; i < SUBSTEPS; i++) {
       for (let b = 0; b < game.activeBalls.length; b++) {
@@ -688,15 +622,12 @@ export function stepPhysics(dt, realDt = dt) {
     return;
   }
 
-  if (!(dt > 0)) return;
   const h = dt / SUBSTEPS;
-  const flipperDt = stepReal > 0 ? Math.max(dt, stepReal * 0.75) : dt;
-  const flipperH = flipperDt / SUBSTEPS;
 
-  if (game.charging) game.charge = Math.min(1, game.charge + stepReal);
-  game.launch = Math.max(0, game.launch - stepReal);
-  game.multiballNotice = Math.max(0, game.multiballNotice - stepReal);
-  game.ballSaveTimer = Math.max(0, game.ballSaveTimer - stepReal);
+  if (game.charging) game.charge = Math.min(1, game.charge + dt);
+  game.launch = Math.max(0, game.launch - dt);
+  game.multiballNotice = Math.max(0, game.multiballNotice - dt);
+  game.ballSaveTimer = Math.max(0, game.ballSaveTimer - dt);
   if (game.comboTimer > 0) {
     game.comboTimer -= dt;
     if (game.comboTimer <= 0) resetCombo();
@@ -704,10 +635,10 @@ export function stepPhysics(dt, realDt = dt) {
   const [left, right, down, up] = game.tilting;
   const tiltX = TILT_MAX * Math.max(-1, Math.min(1, right - left + game.tiltStick[0]));
   const tiltY = TILT_MAX * Math.max(-1, Math.min(1, up - down + game.tiltStick[1]));
-  game.tilt[0] = approach(game.tilt[0], tiltX, TILT_SPEED * stepReal);
-  game.tilt[1] = approach(game.tilt[1], tiltY, TILT_SPEED * stepReal);
-  for (const bp of table.bumpers) bp.lit = Math.max(0, bp.lit - stepReal);
-  for (const a of table.arrows) a.lit = Math.max(0, a.lit - stepReal);
+  game.tilt[0] = approach(game.tilt[0], tiltX, TILT_SPEED * dt);
+  game.tilt[1] = approach(game.tilt[1], tiltY, TILT_SPEED * dt);
+  for (const bp of table.bumpers) bp.lit = Math.max(0, bp.lit - dt);
+  for (const a of table.arrows) a.lit = Math.max(0, a.lit - dt);
 
   const sinTiltX = Math.sin(game.tilt[0]);
   const sinTiltY = Math.sin(game.tilt[1]);
@@ -715,7 +646,7 @@ export function stepPhysics(dt, realDt = dt) {
   const ballCount = balls.length;
 
   for (let i = 0; i < SUBSTEPS; i++) {
-    moveFlippers(flipperH);
+    moveFlippers(h);
     if (game.state !== "play") continue;
     for (let b = 0; b < ballCount; b++) {
       const ball = balls[b];
@@ -804,8 +735,7 @@ export function stepPhysics(dt, realDt = dt) {
   }
 
   if (game.mode === "arcade" && game.state === "play") {
-    const timerRate = game.dilationMode === "slow" ? 0.5 : 1;
-    game.timeLeft = Math.max(0, game.timeLeft - stepReal * timerRate);
+    game.timeLeft = Math.max(0, game.timeLeft - dt);
     if (game.timeLeft <= 10 && game.timeLeft > 0) {
       const sec = Math.ceil(game.timeLeft);
       if (sec !== game.lastCountdownTick) {
@@ -835,9 +765,6 @@ export function stepPhysics(dt, realDt = dt) {
         nextLevel: game.level + 2,
         nextCfg,
       };
-      game.dilationMode = "normal";
-      game.dilationTimer = 0;
-      game.timeScale = 1;
       game.state = "transition";
       game.transitionTimer = TRANSITION_DURATION;
       for (const bp of table.bumpers) bp.lit = 0.35;

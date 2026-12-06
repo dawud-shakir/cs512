@@ -184,14 +184,6 @@ export function createSoundPlayer({ isAttract = () => false, isGameOver = () => 
       tone(1040, 1320, 0.08, "triangle", 0.28);
       return true;
     }
-    if (name === "slowMo") {
-      tone(540, 140, 0.30, "sine", 0.26);
-      return true;
-    }
-    if (name === "fastMo") {
-      tone(220, 880, 0.26, "sawtooth", 0.16);
-      return true;
-    }
     if (name === "levelClear") {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, f, 0.16, "triangle", 0.24, i * 0.075));
       return true;

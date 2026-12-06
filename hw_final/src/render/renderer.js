@@ -532,7 +532,7 @@ function updateGridEffect(dt) {
   const comboEnergy = clamp((game.multiplier - 1) / 4, 0, 1) * 0.55;
   const multiballEnergy = clamp((game.activeBalls.length - 1) / 6, 0, 0.45);
   const hitKick = table.bumpers.some(bp => bp.lit > 0) ? 0.2 : 0;
-  const rushBoost = game.dilationMode === "fast" ? 0.25 : game.mode === "arcade" && game.timeLeft <= 10 ? 0.2 : 0;
+  const rushBoost = game.mode === "arcade" && game.timeLeft <= 10 ? 0.2 : 0;
   const targetEnergy = game.attract ? 0 : clamp(comboEnergy + multiballEnergy + hitKick + rushBoost, 0, 1);
   gridBeat.energy += (targetEnergy - gridBeat.energy) * smoothFactor(0.15, dt);
 

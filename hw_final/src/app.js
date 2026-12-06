@@ -2,7 +2,7 @@ import { createSoundPlayer } from "./audio/sounds.js";
 import { installKeyboard } from "./input/keyboard.js";
 import { installTouchControls } from "./input/touch.js";
 import {
-  activateFastMo, activateSlowMo, activateSwarm, currentLevelConfig, game, newGame, setFlipper,
+  currentLevelConfig, game, newGame, setFlipper,
   setPlunger, setTilt, setTiltStick, stepPhysics,
 } from "./game/physics.js";
 import { orbitCamera, render, setOrbitCamera } from "./render/renderer.js";
@@ -66,9 +66,6 @@ export function startApp() {
     setTilt,
     setPlunger,
     toggleCamera: settings.toggleCamera,
-    activateSlowMo,
-    activateFastMo,
-    activateSwarm,
     options,
     releaseAllInputs,
   });
@@ -104,9 +101,8 @@ export function startApp() {
   function frame(now) {
     const dt = Math.max(0, Math.min((now - last) / 1000, 1 / 30));
     last = now;
-    const realSimDt = options.stepDt(dt);
-    const simDt = realSimDt * game.timeScale;
-    if (!help.dialog.open) stepPhysics(simDt, realSimDt);
+    const simDt = options.stepDt(dt);
+    if (!help.dialog.open) stepPhysics(simDt);
     audio.syncGameState();
     for (const name of game.sounds) audio.play(name);
     game.sounds.clear();

@@ -1,7 +1,5 @@
-import { COMBO_TIMEOUT, SWARM_COST, TIME_CHARGE_MAX, TIME_DILATION_COST, TRANSITION_DURATION } from "../game/table.js";
-import {
-  activeMaxBalls, activateFastMo, activateSlowMo, activateSwarm, currentLevelConfig, multiballProgress,
-} from "../game/physics.js";
+import { COMBO_TIMEOUT, TRANSITION_DURATION } from "../game/table.js";
+import { activeMaxBalls, currentLevelConfig, multiballProgress } from "../game/physics.js";
 
 function comboTier(multiplier) {
   if (multiplier >= 4) return "3";
@@ -41,11 +39,6 @@ export function createHud(game, syncTouchControls, onReplay) {
   const comboMultEl = document.getElementById("hudComboMult");
   const comboFillEl = document.getElementById("hudComboFill");
   const multiballEl = document.getElementById("hudMultiball");
-  const dilationBadgeEl = document.getElementById("hudDilationBadge");
-  const chargeFillEl = document.getElementById("hudChargeFill");
-  const slowMoBtn = document.getElementById("slowMoBtn");
-  const fastMoBtn = document.getElementById("fastMoBtn");
-  const swarmBtn = document.getElementById("swarmBtn");
   const vignetteEl = document.getElementById("arcadeVignette");
   const countdownEl = document.getElementById("hudCountdown");
   const popupsEl = document.getElementById("hudPopups");
@@ -66,9 +59,6 @@ export function createHud(game, syncTouchControls, onReplay) {
   const goLevelValEl = document.getElementById("goLevelVal");
   const playAgainBtn = document.getElementById("playAgainBtn");
 
-  slowMoBtn?.addEventListener("click", () => { activateSlowMo(); slowMoBtn.blur(); });
-  fastMoBtn?.addEventListener("click", () => { activateFastMo(); fastMoBtn.blur(); });
-  swarmBtn?.addEventListener("click", () => { activateSwarm(); swarmBtn.blur(); });
   playAgainBtn?.addEventListener("click", () => { onReplay?.(); playAgainBtn.blur(); });
 
   const popupPool = Array.from({ length: 14 }, () => {
@@ -97,10 +87,6 @@ export function createHud(game, syncTouchControls, onReplay) {
     mbMax: null,
     mbPct: null,
     mbNotice: null,
-    chargePct: null,
-    dilationMode: null,
-    canDilate: null,
-    canSwarm: null,
     vignette: null,
     countdown: null,
     transitionKey: null,
@@ -221,37 +207,7 @@ export function createHud(game, syncTouchControls, onReplay) {
       multiballEl.hidden = !showMultiball;
     }
 
-    const chargePct = Math.round(Math.max(0, Math.min(1, game.timeCharge / TIME_CHARGE_MAX)) * 1000) / 1000;
-    if (chargePct !== prev.chargePct) {
-      prev.chargePct = chargePct;
-      chargeFillEl.style.transform = `scaleX(${chargePct})`;
-    }
-    const canDilate = game.state === "play" && game.timeCharge >= TIME_DILATION_COST;
-    const canSwarm = game.state === "play" && game.timeCharge >= SWARM_COST;
-    if (game.dilationMode !== prev.dilationMode || canDilate !== prev.canDilate || canSwarm !== prev.canSwarm) {
-      prev.dilationMode = game.dilationMode;
-      prev.canDilate = canDilate;
-      prev.canSwarm = canSwarm;
-      slowMoBtn.disabled = !canDilate || game.dilationMode === "slow";
-      fastMoBtn.disabled = !canDilate || game.dilationMode === "fast";
-      if (swarmBtn) {
-        swarmBtn.disabled = !canSwarm;
-        swarmBtn.classList.toggle("ready", canSwarm);
-      }
-      slowMoBtn.classList.toggle("active", game.dilationMode === "slow");
-      fastMoBtn.classList.toggle("active", game.dilationMode === "fast");
-      dilationBadgeEl.hidden = game.dilationMode === "normal";
-      dilationBadgeEl.classList.toggle("is-fast", game.dilationMode === "fast");
-      if (game.dilationMode === "slow") dilationBadgeEl.textContent = `SLOW-MO ${game.dilationTimer.toFixed(1)}s`;
-      else if (game.dilationMode === "fast") dilationBadgeEl.textContent = `HYPER 2x ${game.dilationTimer.toFixed(1)}s`;
-    } else if (game.dilationMode !== "normal") {
-      dilationBadgeEl.textContent = `${game.dilationMode === "slow" ? "SLOW-MO" : "HYPER 2x"} ${game.dilationTimer.toFixed(1)}s`;
-    }
-
-    const vignette = game.dilationMode === "slow" ? "is-slow"
-      : game.dilationMode === "fast" ? "is-fast"
-      : (isArcade && game.state === "play" && game.timeLeft <= 10 && game.timeLeft > 0) ? "is-urgent"
-      : "";
+    const vignette = (isArcade && game.state === "play" && game.timeLeft <= 10 && game.timeLeft > 0) ? "is-urgent" : "";
     if (vignette !== prev.vignette) {
       prev.vignette = vignette;
       vignetteEl.className = vignette;
