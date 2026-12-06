@@ -8,7 +8,7 @@ const INSET_KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit0: -1 };
 export function createOptions({ toggleMusic, toggleSfx } = {}) {
   const state = {
     open: false,
-    speed: 1.0,
+    speed: game.mode === "arcade" ? 2.0 : 1.0,
     paused: false,
     stepPending: false,
     bloom: true,
@@ -188,8 +188,10 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
   });
   for (const mBtn of modeBtns) {
     mBtn.addEventListener("click", () => {
+      const prevMode = game.mode;
       const mode = mBtn.dataset.mode;
       setGameMode(mode);
+      if (game.mode !== prevMode) setSpeed(game.mode === "arcade" ? 2 : 1);
       modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === game.mode));
       mBtn.blur();
     });
