@@ -51,9 +51,10 @@ float stars(vec3 d) {
 }
 
 void main() {
-  vec3 d = normalize(vDirection);
+  float dLen = length(vDirection);
+  vec3 d = dLen > 1e-5 ? vDirection / dLen : vec3(0.0, 0.0, 1.0);
   vec3 color = mix(uFogColor, uSkyColor, smoothstep(0.0, 0.5, d.z));
   color += HORIZON_GLOW * uFogColor * exp(-8.0 * abs(d.z));
   color += ceilingColor(d);
-  fragColor = vec4(color + STAR_BRIGHTNESS * vec3(stars(d)), 1.0);
+  fragColor = vec4(clamp(color + STAR_BRIGHTNESS * vec3(stars(d)), vec3(0.0), vec3(40.0)), 1.0);
 }

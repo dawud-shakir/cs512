@@ -16,6 +16,10 @@
 
   <canvas id="glcanvas"></canvas>
 
+  <div id="arcadeVignette" aria-hidden="true"></div>
+  <div id="hudCountdown" aria-hidden="true" hidden></div>
+  <div id="hudPopups" aria-hidden="true"></div>
+
   <div id="secondaryView" hidden>
     <span id="secondaryViewLabel"></span>
   </div>
@@ -23,14 +27,24 @@
   <div id="hud" aria-live="polite">
     <div class="hud-top">
       <div class="hud-score-block">
+        <div id="hudLevelTag" class="hud-level-tag">LEVEL 1 · CYAN CIRCUIT</div>
         <div class="hud-score-row">
           <span class="hud-score-label">Score</span>
           <span id="hudScore" class="hud-score-value">0</span>
+        </div>
+        <div id="hudGoalTrack" class="hud-mb-track hud-goal-track" title="Progress toward next level">
+          <span class="hud-mb-bar"><i id="hudGoalFill" class="hud-mb-fill"></i></span>
+          <span id="hudGoalLabel" class="hud-mb-label">Goal 12,000</span>
         </div>
         <div id="hudMbTrack" class="hud-mb-track" title="Progress toward next multiball">
           <span class="hud-mb-bar"><i id="hudMbFill" class="hud-mb-fill"></i></span>
           <span id="hudMbLabel" class="hud-mb-label">+1 ball</span>
         </div>
+      </div>
+
+      <div id="hudTimer" class="hud-timer" title="Stage timer">
+        <span class="hud-timer-label">Time</span>
+        <span id="hudTimerValue" class="hud-timer-value">1:00</span>
       </div>
 
       <div class="hud-meta">
@@ -42,6 +56,7 @@
             <i class="hud-pip on"></i>
           </span>
         </div>
+        <div id="hudActiveBalls" class="hud-pill hud-balls-pill" hidden>1 / 5</div>
       </div>
     </div>
 
@@ -55,6 +70,52 @@
         <span class="hud-combo-bar"><i id="hudComboFill" class="hud-combo-fill"></i></span>
       </div>
       <div id="hudMultiball" class="hud-mb-banner" hidden>MULTIBALL!</div>
+      <div id="hudDilationBadge" class="hud-dilation-badge" hidden>SLOW-MO</div>
+    </div>
+  </div>
+
+  <div id="hudDilation">
+    <div class="hud-dilation-bar" title="Time Charge (fills on bumper hits)">
+      <span class="hud-dilation-label">Time Charge</span>
+      <span class="hud-mb-bar"><i id="hudChargeFill" class="hud-mb-fill"></i></span>
+    </div>
+    <div class="hud-dilation-btns">
+      <button id="slowMoBtn" type="button" title="Slow-Mo 0.4x (Q)">Slow-Mo <kbd>Q</kbd></button>
+      <button id="fastMoBtn" type="button" title="Hyper Fast-Mo 1.6x · 2x Score (E)">Hyper 2x <kbd>E</kbd></button>
+      <button id="swarmBtn" type="button" title="30-Ball Swarm Power-Up · Full Charge (R)">Swarm 30 <kbd>R</kbd></button>
+    </div>
+  </div>
+
+  <div id="levelOverlay" class="stage-overlay" hidden>
+    <div class="stage-card">
+      <div class="stage-kicker">STAGE OBJECTIVE COMPLETE</div>
+      <div id="levelOverlayTitle" class="stage-title">LEVEL 1 CLEAR!</div>
+      <div class="stage-breakdown">
+        <div class="stage-row"><span>Stage Score</span><strong id="stageScoreVal">0</strong></div>
+        <div class="stage-row bonus"><span id="stageTimeLabel">Time Bonus</span><strong id="stageTimeVal">+0</strong></div>
+        <div class="stage-row bonus"><span id="stageBallLabel">Active Balls Bonus</span><strong id="stageBallVal">+0</strong></div>
+      </div>
+      <div class="stage-next">
+        <div class="stage-next-kicker">NEXT STAGE</div>
+        <div id="stageNextName" class="stage-next-name">LEVEL 2 · NEON SURGE</div>
+        <div id="stageNextChips" class="stage-next-chips"></div>
+      </div>
+      <div class="stage-progress">
+        <span id="stageNextCountdown" class="stage-progress-text">RESUMING PLAY...</span>
+        <span class="stage-progress-track"><i id="stageProgressFill" class="stage-progress-fill"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="gameOverOverlay" class="stage-overlay" hidden>
+    <div class="stage-card gameover">
+      <div id="gameOverReason" class="stage-kicker">TIME EXPIRED</div>
+      <div id="gameOverTitle" class="stage-title">GAME OVER</div>
+      <div class="stage-breakdown">
+        <div class="stage-row"><span>Final Score</span><strong id="goScoreVal">0</strong></div>
+        <div class="stage-row"><span>Level Reached</span><strong id="goLevelVal">1</strong></div>
+      </div>
+      <button id="playAgainBtn" type="button" class="stage-replay-btn">Play Again (Space)</button>
     </div>
   </div>
 
@@ -216,6 +277,15 @@
         <details class="opt-section" id="optGameplaySection" aria-label="Gameplay">
           <summary class="opt-heading">Gameplay</summary>
           <div class="opt-section-body">
+            <div class="opt-field">
+              <div class="opt-field-head">
+                <span class="opt-label">Mode</span>
+              </div>
+              <div class="dev-btns" id="devGameModes">
+                <button data-mode="arcade" type="button" class="active">Arcade Rush</button>
+                <button data-mode="classic" type="button">Classic</button>
+              </div>
+            </div>
             <label class="setting" id="difficulty">
               <span>Difficulty</span>
               <input id="difficultySlider" type="range" min="0" max="10" value="5">
@@ -237,10 +307,20 @@
           <div class="opt-section-body">
             <div class="opt-sublabel">Drop Ball</div>
             <div class="dev-btns drop-btns">
-              <button data-drop="0" type="button" title="Drop on Level 1 (1)">L1 <span class="key-hint">(1)</span></button>
-              <button data-drop="1" type="button" title="Drop on Level 2 (2)">L2 <span class="key-hint">(2)</span></button>
-              <button data-drop="2" type="button" title="Drop on Level 3 (3)">L3 <span class="key-hint">(3)</span></button>
-              <button data-drop="plunger" type="button" title="Reset to plunger (0)">Plunger <span class="key-hint">(0)</span></button>
+              <button data-drop="0" type="button" title="Drop on Field 1">L1</button>
+              <button data-drop="1" type="button" title="Drop on Field 2">L2</button>
+              <button data-drop="2" type="button" title="Drop on Field 3">L3</button>
+              <button data-drop="plunger" type="button" title="Reset to plunger">Plunger</button>
+            </div>
+            <div class="opt-field-head">
+              <span class="opt-sublabel">View Field</span>
+              <kbd>1–3 / 0</kbd>
+            </div>
+            <div class="dev-btns" id="devViewFields">
+              <button data-view-field="-1" type="button" class="active" title="Follow ball automatically (0)">Auto</button>
+              <button data-view-field="0" type="button" title="View Field 1 (1)">F1</button>
+              <button data-view-field="1" type="button" title="View Field 2 (2)">F2</button>
+              <button data-view-field="2" type="button" title="View Field 3 (3)">F3</button>
             </div>
             <div class="opt-sublabel">Multiball</div>
             <div class="dev-btns">
@@ -289,6 +369,9 @@
             <li><span>Right flipper</span><span class="key-group"><kbd>/</kbd><kbd>&rarr;</kbd><kbd>R Shift</kbd></span></li>
             <li><span>Charge &amp; launch</span><span class="key-group"><kbd>Space</kbd><kbd>&darr;</kbd></span></li>
             <li><span>Tilt table</span><span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></li>
+            <li><span>Slow-Mo (0.4x)</span><span class="key-group"><kbd>Q</kbd></span></li>
+            <li><span>Hyper Fast-Mo (1.6x · 2x)</span><span class="key-group"><kbd>E</kbd></span></li>
+            <li><span>30-Ball Swarm (Full Charge)</span><span class="key-group"><kbd>R</kbd></span></li>
           </ul>
         </section>
 
@@ -322,7 +405,7 @@
             <li><span>Bloom / Trail / Shadows</span><span class="key-group"><kbd>B</kbd><kbd>T</kbd><kbd>G</kbd></span></li>
             <li><span>Spawn extra ball</span><span class="key-group"><kbd>+</kbd></span></li>
             <li><span>Inset B1–B3 / Auto</span><span class="key-group"><kbd>Shift+1–3</kbd><kbd>Shift+0</kbd></span></li>
-            <li><span>Drop L1–L3 / Plunger <small>(Options open)</small></span><span class="key-group"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>0</kbd></span></li>
+            <li><span>View Field 1–3 / Auto</span><span class="key-group"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>0</kbd></span></li>
           </ul>
         </section>
       </div>

@@ -159,9 +159,56 @@ export function createSoundPlayer({ isAttract = () => false, isGameOver = () => 
     return sfxEnabled;
   }
 
+  function tone(freq0, freq1, duration, type = "sine", gainPeak = 0.22, delay = 0) {
+    const start = audio.currentTime + delay;
+    const osc = audio.createOscillator();
+    const g = audio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq0, start);
+    if (freq1 !== freq0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq1), start + duration);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.linearRampToValueAtTime(gainPeak, start + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(g);
+    g.connect(sfxGain);
+    osc.start(start);
+    osc.stop(start + duration + 0.02);
+  }
+
+  function playSynth(name) {
+    if (name === "tick") {
+      tone(780, 620, 0.06, "triangle", 0.22);
+      return true;
+    }
+    if (name === "tickUrgent") {
+      tone(1040, 1320, 0.08, "triangle", 0.28);
+      return true;
+    }
+    if (name === "slowMo") {
+      tone(540, 140, 0.30, "sine", 0.26);
+      return true;
+    }
+    if (name === "fastMo") {
+      tone(220, 880, 0.26, "sawtooth", 0.16);
+      return true;
+    }
+    if (name === "levelClear") {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, f, 0.16, "triangle", 0.24, i * 0.075));
+      return true;
+    }
+    if (name === "timeUp") {
+      [330, 247, 165].forEach((f, i) => tone(f, f * 0.85, 0.22, "sawtooth", 0.14, i * 0.09));
+      return true;
+    }
+    return false;
+  }
+
   return {
     play(name) {
-      if (isAttract() || !sfxEnabled || audio.state !== "running" || !soundBuffers[name] || audio.currentTime - (lastPlayed[name] ?? -SOUND_GAP) < SOUND_GAP) return;
+      if (isAttract() && name !== "levelClear" && name !== "timeUp") return;
+      if (!sfxEnabled || audio.state !== "running") return;
+      if (playSynth(name)) return;
+      if (!soundBuffers[name] || audio.currentTime - (lastPlayed[name] ?? -SOUND_GAP) < SOUND_GAP) return;
       lastPlayed[name] = audio.currentTime;
       const source = audio.createBufferSource();
       source.buffer = soundBuffers[name];

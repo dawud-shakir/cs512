@@ -18,9 +18,10 @@ out vec4 fragColor;
 // -----------------------------
 
 vec2 logZ(vec2 z) {
+    vec2 safeZ = length(z) < 1e-8 ? vec2(1e-8, 0.0) : z;
     return vec2(
-        log(max(length(z), 1e-8)),
-        atan(z.y, z.x)
+        log(length(safeZ)),
+        atan(safeZ.y, safeZ.x)
     );
 }
 

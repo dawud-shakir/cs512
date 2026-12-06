@@ -43,6 +43,10 @@ export function createSettings({ game, help, options, audio, orbitCamera, setOrb
     setCamera((cameraIndex + 1) % CAMERAS.length);
   }
 
+  function exitBallCam() {
+    if (CAMERAS[cameraIndex].ballCam) setCamera(0);
+  }
+
   cameraBtn.addEventListener("click", () => {
     toggleCamera();
     cameraBtn.blur();
@@ -187,6 +191,7 @@ export function createSettings({ game, help, options, audio, orbitCamera, setOrb
     setTouchMode,
     measureInsets,
     toggleCamera,
+    exitBallCam,
     toggleMusic,
     toggleSfx,
     get camera() { return CAMERAS[cameraIndex]; },

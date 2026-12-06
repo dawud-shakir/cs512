@@ -9,6 +9,38 @@ export const MULTIBALL_RESPAWN_ESCALATION = 1000;
 export const MULTIBALL_RESPAWN_CAP = 6000;
 export const MULTIBALL_THIRD_BALL_BONUS = 2500;
 export const MAX_ACTIVE_BALLS = 3;
+export const ARCADE_MAX_BALLS = 30;
+export const SLOWMO_SCALE = 0.4;
+export const SLOWMO_DURATION = 4.5;
+export const FASTMO_SCALE = 1.6;
+export const FASTMO_DURATION = 5.5;
+export const TIME_CHARGE_MAX = 100;
+export const TIME_DILATION_COST = 50;
+export const SWARM_COST = 100;
+export const SWARM_SAVE_DURATION = 6.0;
+export const TRANSITION_DURATION = 2.5;
+export const BALL_SAVE_DURATION = 3.5;
+export const LEVELS = [
+  { name: "Cyan Circuit",      goal: 12000,  time: 65, maxBalls: 3, mbBase: 2500, mbStep: 1500, burst: 1, palette: 0 },
+  { name: "Neon Surge",        goal: 30000,  time: 60, maxBalls: 4, mbBase: 3200, mbStep: 1800, burst: 1, palette: 0 },
+  { name: "Magenta Overdrive", goal: 65000,  time: 55, maxBalls: 4, mbBase: 4000, mbStep: 2200, burst: 1, palette: 1 },
+  { name: "Amber Meltdown",    goal: 110000, time: 55, maxBalls: 5, mbBase: 4800, mbStep: 2600, burst: 1, palette: 2 },
+  { name: "Hyper Rush",        goal: 175000, time: 50, maxBalls: 5, mbBase: 5500, mbStep: 3000, burst: 1, palette: 1 },
+];
+export function levelConfig(index) {
+  if (index < LEVELS.length) return LEVELS[index];
+  const extra = index - LEVELS.length + 1;
+  return {
+    name: `Overdrive ${index + 1}`,
+    goal: 175000 + extra * 90000,
+    time: 50,
+    maxBalls: 5,
+    mbBase: 5500,
+    mbStep: 3000,
+    burst: 1,
+    palette: (index + 1) % 3,
+  };
+}
 export const COMBO_TIMEOUT = 2;
 export const COMBO_STEP = 2;
 export const MAX_MULTIPLIER = 5;

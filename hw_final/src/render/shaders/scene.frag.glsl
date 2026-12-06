@@ -64,16 +64,25 @@ uniform int uFloorStyle;
 
 out vec4 fragColor;
 
+vec3 safeNorm(vec3 v) {
+  float l = length(v);
+  return l > 1e-5 ? v / l : vec3(0.0, 0.0, 1.0);
+}
+
 vec3 perturbedNormal(vec3 N) {
-  if (!uNormalMapping) return N;
-  mat3 TBN = mat3(normalize(vTangent), normalize(vBitangent), N);
+  float tLen = length(vTangent);
+  float bLen = length(vBitangent);
+  if (!uNormalMapping || tLen < 1e-4 || bLen < 1e-4) return N;
+  mat3 TBN = mat3(vTangent / tLen, vBitangent / bLen, N);
   vec3 tangentNormal = texture(uNormalMap, vTexCoord).rgb * 2.0 - 1.0;
   return normalize(TBN * tangentNormal);
 }
 
 vec3 calculateLight(int i, vec3 N, vec3 V, vec3 color) {
   vec3 L = normalize(uLightDir[i]);
-  vec3 H = normalize(L + V);
+  vec3 halfVec = L + V;
+  float hLen = length(halfVec);
+  vec3 H = hLen > 1e-4 ? halfVec / hLen : N;
   float diff = max(dot(N, L), 0.0);
   float spec = diff > 0.0 ? pow(max(dot(N, H), 0.0), uShininess) : 0.0;
   return uLightColor[i] * (Kd * diff * color + uKs * spec);
@@ -185,8 +194,8 @@ float gridEmissionMod(vec2 uv) {
 
 void main() {
   if (dot(uClipPlane, vec4(vPosition, 1.0)) < 0.0) discard;
-  vec3 N = perturbedNormal(normalize(vNormal));
-  vec3 V = normalize(-vPosition);
+  vec3 N = perturbedNormal(safeNorm(vNormal));
+  vec3 V = safeNorm(-vPosition);
   float depthTest = texture(uShadowMap, vShadowCoord);
   bool inShadowMap = all(greaterThan(vShadowCoord, vec3(0.0))) && all(lessThan(vShadowCoord, vec3(1.0)));
   float shadow = inShadowMap ? smoothstep(0.3, 0.7, depthTest) : 1.0;
@@ -213,5 +222,7 @@ void main() {
   result *= mix(1.0 - uShade, 1.0, shadow);
   float d = FOG_DENSITY * max(length(vPosition) - FOG_START, 0.0);
   vec3 mirror = uMirror > 0.0 ? schlick(uMirror, N, V) * reflection(gl_FragCoord.xy / uScreenSize) : vec3(0.0);
-  fragColor = vec4(mix(uFogColor, result, exp(-d * d)) + mirror, 1.0);
+  vec3 outColor = mix(uFogColor, result, exp(-d * d)) + mirror;
+  outColor = mix(outColor, vec3(0.0), isnan(outColor));
+  fragColor = vec4(clamp(outColor, 0.0, 200.0), 1.0);
 }

@@ -1,7 +1,10 @@
 import { createSoundPlayer } from "./audio/sounds.js";
 import { installKeyboard } from "./input/keyboard.js";
 import { installTouchControls } from "./input/touch.js";
-import { game, newGame, setFlipper, setPlunger, setTilt, setTiltStick, stepPhysics } from "./game/physics.js";
+import {
+  activateFastMo, activateSlowMo, activateSwarm, currentLevelConfig, game, newGame, setFlipper,
+  setPlunger, setTilt, setTiltStick, stepPhysics,
+} from "./game/physics.js";
 import { orbitCamera, render, setOrbitCamera } from "./render/renderer.js";
 import { createHelpDialog } from "./ui/help.js";
 import { createHud } from "./ui/hud.js";
@@ -34,6 +37,7 @@ export function startApp() {
     setOrbitCamera,
     resetTilt: () => touchControls?.resetTilt(),
   });
+  options.setOnViewField(() => settings.exitBallCam());
   touchControls = installTouchControls({
     game,
     setFlipper,
@@ -60,10 +64,13 @@ export function startApp() {
     setTilt,
     setPlunger,
     toggleCamera: settings.toggleCamera,
+    activateSlowMo,
+    activateFastMo,
+    activateSwarm,
     options,
     releaseAllInputs,
   });
-  const updateHud = createHud(game, touchControls.sync);
+  const updateHud = createHud(game, touchControls.sync, () => newGame());
 
   const THEMES = [
     { name: "blue", meta: "#020a1c" },
@@ -75,7 +82,9 @@ export function startApp() {
   function syncTheme() {
     const idx = options.state.palette >= 0
       ? options.state.palette
-      : Math.max(0, Math.min(THEMES.length - 1, 3 - game.balls));
+      : game.mode === "arcade"
+        ? currentLevelConfig().palette
+        : Math.max(0, Math.min(THEMES.length - 1, 3 - game.balls));
     const next = THEMES[idx] ?? THEMES[0];
     if (next.name === activeTheme) return;
     activeTheme = next.name;
@@ -93,8 +102,9 @@ export function startApp() {
   function frame(now) {
     const dt = Math.max(0, Math.min((now - last) / 1000, 1 / 30));
     last = now;
-    const simDt = options.stepDt(dt);
-    if (!help.dialog.open) stepPhysics(simDt);
+    const realSimDt = options.stepDt(dt);
+    const simDt = realSimDt * game.timeScale;
+    if (!help.dialog.open) stepPhysics(simDt, realSimDt);
     audio.syncGameState();
     for (const name of game.sounds) audio.play(name);
     game.sounds.clear();
