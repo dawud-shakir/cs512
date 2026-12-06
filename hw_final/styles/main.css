@@ -603,7 +603,20 @@
     body.touch #hudDilation {
       left: 50%;
       transform: translateX(-50%);
-      bottom: max(14px, env(safe-area-inset-bottom));
+      bottom: calc(134px + env(safe-area-inset-bottom));
+      padding: 6px 9px;
+      gap: 5px;
+      max-width: calc(100vw - 24px);
+    }
+
+    body.touch #hudDilation kbd {
+      display: none;
+    }
+
+    body.touch #hudDilation .hud-dilation-btns button {
+      padding: 4px 8px;
+      font-size: 10.5px;
+      white-space: nowrap;
     }
 
     .hud-dilation-bar {
@@ -887,7 +900,7 @@
        Shared button styling
        ----------------------------------------- */
 
-    #cameraBtn, #helpBtn, #optionsBtn, #musicToggle, #sfxToggle, #help button {
+    #cameraBtn, #viewFieldBtn, #insetBtn, #helpBtn, #optionsBtn, #musicToggle, #sfxToggle, #help button {
       padding: 6px 11px;
       font: 600 12px system-ui, sans-serif;
       color: var(--accent-text);
@@ -1440,8 +1453,22 @@
 
     body.touch #hud {
       left: max(12px, env(safe-area-inset-left));
-      right: 206px;
-      gap: 6px;
+      right: 198px;
+      gap: 4px;
+    }
+
+    body.touch .hud-level-tag {
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+    }
+
+    body.touch .hud-timer {
+      padding: 3px 9px 4px;
+      border-radius: 10px;
+    }
+
+    body.touch .hud-timer-value {
+      font-size: 17px;
     }
 
     body.touch .hud-score-label,
@@ -1492,11 +1519,18 @@
       }
     }
 
+    body:not(.touch) #viewFieldBtn,
+    body:not(.touch) #insetBtn {
+      display: none;
+    }
+
     body.touch #secondaryView {
-      top: calc(max(12px, env(safe-area-inset-top)) + 48px);
+      top: calc(max(12px, env(safe-area-inset-top)) + 78px);
       right: max(12px, env(safe-area-inset-right));
       left: auto;
       width: clamp(104px, 16vw, 144px);
+      pointer-events: auto;
+      cursor: pointer;
     }
 
     @media (max-width: 600px) {
@@ -1510,8 +1544,11 @@
     }
 
     body.touch #cameraRow {
-      gap: 6px;
-      flex-wrap: nowrap;
+      align-self: flex-end;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      max-width: 186px;
     }
 
     body.touch #cameraRow > button {
@@ -1533,8 +1570,17 @@
       }
 
       body.touch #secondaryView {
-        top: calc(max(12px, env(safe-area-inset-top)) + 42px);
+        top: calc(max(12px, env(safe-area-inset-top)) + 44px);
         width: clamp(86px, 12vw, 112px);
+      }
+
+      body.touch #hudDilation {
+        bottom: max(10px, env(safe-area-inset-bottom));
+      }
+
+      body.touch #cameraRow {
+        max-width: none;
+        flex-wrap: nowrap;
       }
 
       body.touch #uiDock {

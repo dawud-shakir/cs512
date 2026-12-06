@@ -44,6 +44,8 @@ export function startApp() {
     setPlunger,
     setTiltStick,
     setTouchMode: settings.setTouchMode,
+    getViewField: () => options.state.viewField,
+    setViewField: value => options.setViewField(value),
   });
 
   function releaseAllInputs() {

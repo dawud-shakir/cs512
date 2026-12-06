@@ -23,6 +23,9 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
   };
   let onViewField = null;
 
+  const viewFieldBtn = document.getElementById("viewFieldBtn");
+  const insetBtn = document.getElementById("insetBtn");
+  const secondaryViewEl = document.getElementById("secondaryView");
   const btn = document.getElementById("optionsBtn");
   const panel = document.getElementById("optionsPanel");
   const closeBtn = document.getElementById("optionsClose");
@@ -59,11 +62,13 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
   function setInset(value) {
     state.inset = Number(value);
     for (const b of insetBtns) b.classList.toggle("active", Number(b.dataset.inset) === state.inset);
+    if (insetBtn) insetBtn.textContent = state.inset < 0 ? "Inset: Auto" : `Inset: B${state.inset + 1}`;
   }
 
   function setViewField(value) {
     state.viewField = Number(value);
     for (const b of viewFieldBtns) b.classList.toggle("active", Number(b.dataset.viewField) === state.viewField);
+    if (viewFieldBtn) viewFieldBtn.textContent = state.viewField < 0 ? "Field: Auto" : `Field: F${state.viewField + 1}`;
     if (state.viewField >= 0) onViewField?.(state.viewField);
   }
 
@@ -126,6 +131,21 @@ export function createOptions({ toggleMusic, toggleSfx } = {}) {
     }
     resetRenderTracking();
   }
+
+  const CYCLE_ORDER = [-1, 0, 1, 2];
+  viewFieldBtn?.addEventListener("click", () => {
+    const next = CYCLE_ORDER[(CYCLE_ORDER.indexOf(state.viewField) + 1) % CYCLE_ORDER.length];
+    setViewField(next);
+    viewFieldBtn.blur();
+  });
+  const cycleInset = () => {
+    const next = CYCLE_ORDER[(CYCLE_ORDER.indexOf(state.inset) + 1) % CYCLE_ORDER.length];
+    setInset(next);
+  };
+  insetBtn?.addEventListener("click", () => { cycleInset(); insetBtn.blur(); });
+  secondaryViewEl?.addEventListener("click", () => {
+    if (document.body.classList.contains("touch")) cycleInset();
+  });
 
   btn.addEventListener("click", () => toggle());
   closeBtn.addEventListener("click", () => toggle(false));

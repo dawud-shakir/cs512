@@ -96,20 +96,85 @@ function tiltStickControl(element, knob, onChange) {
   return reset;
 }
 
-export function installTouchControls({ game, setFlipper, setPlunger, setTiltStick, setTouchMode }) {
+export function installTouchControls({
+  game, setFlipper, setPlunger, setTiltStick, setTouchMode, getViewField, setViewField,
+}) {
   const touchRoot = document.getElementById("touch");
+  const leftZone = document.getElementById("touchLeft");
+  const rightZone = document.getElementById("touchRight");
+  const leftPad = leftZone.querySelector(".pad");
   const flipperControl = index => down => {
     setFlipper(index, down);
     if (down) navigator.vibrate?.(8);
   };
-  const cancelLeft = holdControl(document.getElementById("touchLeft"), flipperControl(0));
-  const cancelRight = holdControl(document.getElementById("touchRight"), flipperControl(1));
+  const cancelLeft = holdControl(leftZone, flipperControl(0));
+  const cancelRight = holdControl(rightZone, flipperControl(1));
   const cancelLaunch = holdControl(document.getElementById("touchLaunch"), setPlunger);
   const resetTilt = tiltStickControl(
     document.getElementById("touchTilt"),
     document.getElementById("touchTiltKnob"),
     setTiltStick,
   );
+
+  const DRAG_THRESHOLD = 18;
+  const STEP_PX = 56;
+  let dragId = null;
+  let dragStartY = 0;
+  let dragLastY = 0;
+  let draggingView = false;
+
+  const upperViewerTouch = touch => {
+    const padTop = leftPad?.getBoundingClientRect().top || window.innerHeight - 140;
+    return touch.clientY < padTop - 16;
+  };
+
+  touchRoot.addEventListener("touchstart", event => {
+    if (dragId !== null || !setViewField) return;
+    if (event.target !== leftZone && event.target !== rightZone) return;
+    const touch = event.changedTouches[0];
+    if (!touch || !upperViewerTouch(touch)) return;
+    dragId = touch.identifier;
+    dragStartY = touch.clientY;
+    dragLastY = touch.clientY;
+    draggingView = false;
+  }, { capture: true, passive: true });
+
+  touchRoot.addEventListener("touchmove", event => {
+    if (dragId === null) return;
+    const touch = findTouch(event.changedTouches, dragId);
+    if (!touch) return;
+    if (!draggingView && Math.abs(touch.clientY - dragStartY) >= DRAG_THRESHOLD) {
+      draggingView = true;
+      cancelLeft();
+      cancelRight();
+      setFlipper(0, false);
+      setFlipper(1, false);
+      dragLastY = touch.clientY;
+    }
+    if (!draggingView) return;
+    let dy = touch.clientY - dragLastY;
+    while (Math.abs(dy) >= STEP_PX) {
+      const cur = getViewField?.() ?? -1;
+      const base = cur < 0 ? game.field : cur;
+      if (dy > 0) {
+        setViewField(Math.min(2, base + 1));
+        dragLastY += STEP_PX;
+      } else {
+        setViewField(cur <= 0 ? -1 : cur - 1);
+        dragLastY -= STEP_PX;
+      }
+      dy = touch.clientY - dragLastY;
+    }
+  }, { capture: true, passive: true });
+
+  const endViewDrag = event => {
+    if (dragId === null) return;
+    if (!findTouch(event.changedTouches, dragId)) return;
+    dragId = null;
+    draggingView = false;
+  };
+  touchRoot.addEventListener("touchend", endViewDrag, { capture: true, passive: true });
+  touchRoot.addEventListener("touchcancel", endViewDrag, { capture: true, passive: true });
 
   let touchPlaying = null;
   function sync() {
@@ -122,6 +187,8 @@ export function installTouchControls({ game, setFlipper, setPlunger, setTiltStic
   }
 
   function reset() {
+    dragId = null;
+    draggingView = false;
     cancelLeft();
     cancelRight();
     cancelLaunch();

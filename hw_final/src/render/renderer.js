@@ -890,7 +890,8 @@ function fitProjection(view, W, H, insets, corners, zoom, aspectRatio, focusPoin
 function secondaryFieldIndex(activeField = game.field) {
   const otherFields = [...new Set(game.activeBalls.map(ball => fieldIndexForY(ball.p[1])))]
     .filter(index => index !== activeField);
-  return otherFields.length ? Math.max(...otherFields) : null;
+  if (!otherFields.length) return null;
+  return activeField > 0 && otherFields.includes(0) ? 0 : Math.max(...otherFields);
 }
 
 function canvasViewport(bounds) {
