@@ -12,11 +12,11 @@ export const MAX_ACTIVE_BALLS = 3;
 export const TRANSITION_DURATION = 2.5;
 export const BALL_SAVE_DURATION = 3.5;
 export const LEVELS = [
-  { name: "Practice", goal: 8000,  time: 65, maxBalls: 3, mbBase: 2500, mbStep: 1500, burst: 1, palette: 0 },
-  { name: "Rally",    goal: 16000, time: 58, maxBalls: 3, mbBase: 3500, mbStep: 2000, burst: 1, palette: 0 },
-  { name: "Tempo",    goal: 28000, time: 52, maxBalls: 3, mbBase: 4500, mbStep: 2500, burst: 1, palette: 1 },
-  { name: "Pressure", goal: 45000, time: 48, maxBalls: 3, mbBase: 6000, mbStep: 3000, burst: 1, palette: 2 },
-  { name: "Overtime", goal: 65000, time: 45, maxBalls: 2, mbBase: 8000, mbStep: 4000, burst: 1, palette: 1 },
+  { name: "Practice", goal: 8000,  time: 300, maxBalls: 3, mbBase: 2500, mbStep: 1500, burst: 1, palette: 0 },
+  { name: "Rally",    goal: 16000, time: 180, maxBalls: 3, mbBase: 3500, mbStep: 2000, burst: 1, palette: 0 },
+  { name: "Tempo",    goal: 28000, time: 120, maxBalls: 3, mbBase: 4500, mbStep: 2500, burst: 1, palette: 1 },
+  { name: "Pressure", goal: 45000, time: 120, maxBalls: 3, mbBase: 6000, mbStep: 3000, burst: 1, palette: 2 },
+  { name: "Overtime", goal: 65000, time: 60,  maxBalls: 2, mbBase: 8000, mbStep: 4000, burst: 1, palette: 1 },
 ];
 function romanNumeral(n) {
   const numerals = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
@@ -32,7 +32,7 @@ export function levelConfig(index) {
   return {
     name: `Overtime ${romanNumeral(extra + 1)}`,
     goal: 65000 + extra * 25000,
-    time: Math.max(35, 45 - extra * 2),
+    time: 60,
     maxBalls: 2,
     mbBase: 8000 + extra * 1500,
     mbStep: 4000,
